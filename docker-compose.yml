@@ -218,9 +218,39 @@ services:
         condition: service_started
       spark-worker:
         condition: service_started
+  # ---------------- Cassandra : base de restitution ----------------
+  cassandra:
+    image: cassandra:4.1
+    environment:
+      CASSANDRA_CLUSTER_NAME: datapulse
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    mem_limit: 1536m
+    ports:
+      - "127.0.0.1:9042:9042"
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: [ "CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' > /dev/null 2>&1" ]
+      interval: 30s
+      timeout: 20s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  cassandra-init:
+    image: cassandra:4.1
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    volumes:
+      - ./serving/cassandra:/cql:ro
+    command: [ "cqlsh", "cassandra", "-f", "/cql/schema.cql" ]
+    restart: "no"
 
 volumes:
   namenode-data:
   datanode-data:
   kafka-data:
   postgres-data:
+  cassandra-data:
