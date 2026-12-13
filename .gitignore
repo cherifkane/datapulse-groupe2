@@ -1,0 +1,24 @@
+# Secrets : jamais dans Git
+.env
+!.env.example
+*.pem
+*.key
+
+# Données et volumes locaux
+data/
+volumes/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Éditeurs et système
+.idea/
+.vscode/
+.DS_Store
+*.log
