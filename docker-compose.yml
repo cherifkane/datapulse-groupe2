@@ -1,5 +1,15 @@
 name: datapulse
 
+# Configuration commune aux services Spark (image construite depuis infra/spark)
+x-spark-common: &spark-common
+  build: ./infra/spark
+  image: datapulse/spark:3.5.3
+  restart: unless-stopped
+
+x-spark-env: &spark-env
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
 services:
 
   # ---------------- HDFS : 1 NameNode + 1 DataNode, réplication 1 ----------------
@@ -131,7 +141,86 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ---------------- PostgreSQL : catalogue Iceberg (et plus tard Airflow) ----------------
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    mem_limit: 384m
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------- Spark : 1 master, 1 worker, 1 Thrift Server (accès SQL) ----------------
+  spark-master:
+    <<: *spark-common
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    environment:
+      <<: *spark-env
+      SPARK_DAEMON_MEMORY: 512m
+    mem_limit: 768m
+    ports:
+      - "127.0.0.1:8085:8080"
+
+  spark-worker:
+    <<: *spark-common
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      <<: *spark-env
+      SPARK_DAEMON_MEMORY: 512m
+      SPARK_WORKER_MEMORY: 2g
+      SPARK_WORKER_CORES: 4
+    mem_limit: 3g
+    depends_on:
+      - spark-master
+
+  spark-thrift:
+    <<: *spark-common
+    command:
+      - /opt/spark/bin/spark-submit
+      - --class
+      - org.apache.spark.sql.hive.thriftserver.HiveThriftServer2
+      - --name
+      - thrift-server
+      - --master
+      - spark://spark-master:7077
+      - --driver-memory
+      - 768m
+      - --conf
+      - spark.cores.max=1
+      - --conf
+      - spark.executor.memory=512m
+      - --conf
+      - spark.driver.host=spark-thrift
+      - --conf
+      - spark.driver.bindAddress=0.0.0.0
+      - spark-internal
+    environment:
+      <<: *spark-env
+    mem_limit: 1300m
+    ports:
+      - "127.0.0.1:10000:10000"
+    volumes:
+      - ./sql:/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      namenode:
+        condition: service_healthy
+      spark-master:
+        condition: service_started
+      spark-worker:
+        condition: service_started
+
 volumes:
   namenode-data:
   datanode-data:
   kafka-data:
+  postgres-data:
