@@ -1,0 +1,17 @@
+spark.master                              spark://spark-master:7077
+spark.hadoop.fs.defaultFS                 hdfs://namenode:8020
+
+# Catalogue Iceberg « lake » : JDBC sur PostgreSQL, entrepôt dans HDFS
+spark.sql.extensions                      org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+spark.sql.defaultCatalog                  lake
+spark.sql.catalog.lake                    org.apache.iceberg.spark.SparkCatalog
+spark.sql.catalog.lake.catalog-impl       org.apache.iceberg.jdbc.JdbcCatalog
+spark.sql.catalog.lake.uri                jdbc:postgresql://postgres:5432/iceberg_catalog
+spark.sql.catalog.lake.jdbc.user          ${POSTGRES_USER}
+spark.sql.catalog.lake.jdbc.password      ${POSTGRES_PASSWORD}
+spark.sql.catalog.lake.warehouse          hdfs://namenode:8020/warehouse
+
+# Valeurs de développement (machine à 8 Go disponibles) ; à ajuster par mesures
+spark.executor.memory                     1g
+spark.cores.max                           2
+spark.sql.shuffle.partitions              16
