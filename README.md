@@ -24,3 +24,5 @@ sera documenté ici.
 
 ## Organisation du dépôt
 Voir `CONTRIBUTING.md` pour les règles de travail (branches, commits, Pull Requests).
+
+
