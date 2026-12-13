@@ -10,6 +10,18 @@ x-spark-env: &spark-env
   POSTGRES_USER: ${POSTGRES_USER}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
+  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+  AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+  AIRFLOW__WEBSERVER__WORKERS: "1"
+  AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
 services:
 
   # ---------------- HDFS : 1 NameNode + 1 DataNode, réplication 1 ----------------
@@ -218,6 +230,7 @@ services:
         condition: service_started
       spark-worker:
         condition: service_started
+
   # ---------------- Cassandra : base de restitution ----------------
   cassandra:
     image: cassandra:4.1
@@ -248,9 +261,77 @@ services:
     command: [ "cqlsh", "cassandra", "-f", "/cql/schema.cql" ]
     restart: "no"
 
+  # ---------------- Airflow (LocalExecutor) : orchestre, et lance spark-submit en mode client ----------------
+  airflow-init:
+    build:
+      context: .
+      dockerfile: infra/airflow/Dockerfile
+    image: datapulse/airflow:2.10.5
+    environment:
+      <<: *airflow-env
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --username "$$AIRFLOW_ADMIN_USER" --password "$$AIRFLOW_ADMIN_PASSWORD" \
+          --firstname Admin --lastname DataPulse --role Admin --email admin@datapulse.local \
+          || echo "utilisateur déjà présent"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    restart: "no"
+
+  airflow-webserver:
+    image: datapulse/airflow:2.10.5
+    command: [ "airflow", "webserver" ]
+    environment: *airflow-env
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - airflow-logs:/opt/airflow/logs
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    mem_limit: 1g
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fs http://localhost:8080/health > /dev/null" ]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  airflow-scheduler:
+    image: datapulse/airflow:2.10.5
+    command: [ "airflow", "scheduler" ]
+    environment: *airflow-env
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./spark:/opt/jobs:ro
+      - airflow-logs:/opt/airflow/logs
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      spark-master:
+        condition: service_started
+    mem_limit: 1536m
+    healthcheck:
+      test: [ "CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname $$(hostname)" ]
+      interval: 30s
+      timeout: 20s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
 volumes:
   namenode-data:
   datanode-data:
   kafka-data:
   postgres-data:
   cassandra-data:
+  airflow-logs:
