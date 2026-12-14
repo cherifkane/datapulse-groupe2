@@ -27,7 +27,9 @@ COPY infra/spark/render-conf.sh /opt/render-conf.sh
 RUN mkdir -p /opt/spark/conf \
  && chmod 644 /opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.6.1.jar /opt/spark/jars/postgresql-42.7.4.jar \
  && chmod 755 /opt/render-conf.sh \
- && chown -R airflow /opt/spark/conf
+ && chown -R airflow /opt/spark/conf \
+ && mkdir -p /opt/data \
+ && chown airflow:root /opt/data
 
 ENV JAVA_HOME=/opt/java \
     SPARK_HOME=/opt/spark \
@@ -36,10 +38,11 @@ ENV JAVA_HOME=/opt/java \
 
 USER airflow
 
-# Fournisseur Spark d'Airflow et pilote Cassandra (capteur de fraîcheur), versions bornées par Airflow
+# Fournisseur Spark d'Airflow, pilote Cassandra (capteur de fraîcheur) et pyarrow
+# (vérification des Parquet par ingestion/download_tlc.py), versions bornées par Airflow
 RUN pip install --no-cache-dir \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.10.txt" \
-    apache-airflow-providers-apache-spark cassandra-driver
+    apache-airflow-providers-apache-spark cassandra-driver pyarrow
 
 # On génère la conf Spark puis on rend la main à l'entrée standard d'Airflow
 ENTRYPOINT ["/opt/render-conf.sh", "/usr/bin/dumb-init", "--", "/entrypoint"]
