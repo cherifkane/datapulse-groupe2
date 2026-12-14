@@ -4,3 +4,4 @@ Sert à rédiger l'annexe E du rapport.
 
 | Date | Membre | Outil | Partie concernée | Vérifications effectuées |
 |------|--------|-------|------------------|--------------------------|
+| 2026-12-12 | Gorgui | Claude (Anthropic) | Producteur Kafka, job Spark Structured Streaming (indicateurs 1 à 5), tests, chapitres 5 / 7 / 11 du rapport, scénario vidéo | Code généré par Claude, à relire ligne par ligne par Gorgui avant le commit. 33 tests automatiques passés sous Spark 3.5 et 4. NON testé sur la vraie plateforme (Kafka, Iceberg, Cassandra) : à faire au premier lancement du compose. Vérification par Gorgui : relecture du code et lancement des tests |
