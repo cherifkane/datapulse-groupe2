@@ -1,0 +1,17 @@
+0 /datalake/bronze/_tmp
+0 /datalake/bronze/taxi_zones
+0 /datalake/bronze/taxi_zones/date=2026-12-13
+0 /datalake/bronze/yellow_trips
+0 /datalake/bronze/yellow_trips/date=2025-01-01
+0 /datalake/bronze/yellow_trips/date=2025-02-01
+0 /datalake/bronze/yellow_trips/date=2025-03-01
+0 /datalake/bronze/yellow_trips/date=2025-04-01
+0 /datalake/bronze/yellow_trips/date=2025-05-01
+0 /datalake/bronze/yellow_trips/date=2025-06-01
+12331 /datalake/bronze/taxi_zones/date=2026-12-13/taxi_zone_lookup.csv
+59158238 /datalake/bronze/yellow_trips/date=2025-01-01/yellow_tripdata_2025-01.parquet
+60343086 /datalake/bronze/yellow_trips/date=2025-02-01/yellow_tripdata_2025-02.parquet
+67352824 /datalake/bronze/yellow_trips/date=2025-04-01/yellow_tripdata_2025-04.parquet
+69964745 /datalake/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet
+73542954 /datalake/bronze/yellow_trips/date=2025-06-01/yellow_tripdata_2025-06.parquet
+77837865 /datalake/bronze/yellow_trips/date=2025-05-01/yellow_tripdata_2025-05.parquet
