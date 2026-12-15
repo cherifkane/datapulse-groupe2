@@ -52,7 +52,7 @@ TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 
 -- Références lues par le streaming (jointure flux-statique), contrat avec Gorgui.
 CREATE TABLE IF NOT EXISTS gold.ref_historique_demande (
-  pu_location_id     INT,
+  zone_id            INT,
   jour_semaine       INT,
   heure              INT,
   moyenne_courses    DOUBLE,   -- moyenne par heure, jours sans course comptés à 0
@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS gold.ref_historique_demande (
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
 CREATE TABLE IF NOT EXISTS gold.ref_duree_mediane_zone (
-  pu_location_id  INT,
-  mediane_duree_s DOUBLE,
+  zone_id         INT,
+  duree_mediane_s DOUBLE,
   nb_courses      BIGINT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 

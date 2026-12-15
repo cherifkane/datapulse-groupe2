@@ -13,8 +13,8 @@ la comparaison flux / historique d'un jour.
 
 | Table | Clé de jointure | Colonnes utiles |
 |---|---|---|
-| `gold.ref_historique_demande` | `pu_location_id`, `jour_semaine`, `heure` | `moyenne_courses` (jours sans course comptés à 0), `ecart_type_courses`, `nb_jours` |
-| `gold.ref_duree_mediane_zone` | `pu_location_id` | `mediane_duree_s`, `nb_courses` |
+| `gold.ref_historique_demande` | `zone_id`, `jour_semaine`, `heure` | `moyenne_courses` (jours sans course comptés à 0), `ecart_type_courses`, `nb_jours` |
+| `gold.ref_duree_mediane_zone` | `zone_id` | `duree_mediane_s`, `nb_courses` |
 
 * 263 zones de départ (les zones 264 « Unknown » et 265 « N/A » en sont exclues) × 7 jours × 24 h
   = **44 184 lignes**, zéros compris : une zone calme existe avec `moyenne_courses = 0`, elle n'est pas absente.

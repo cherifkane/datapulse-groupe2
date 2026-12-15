@@ -53,9 +53,9 @@ ORDER BY mois;
 
 -- Q6. Créneaux les plus chargés du lundi matin, par zone (référence historique du flux).
 --     Montre l'usage de la table de référence : moyenne par heure, jours vides compris.
-SELECT r.pu_location_id, z.zone, r.heure, ROUND(r.moyenne_courses, 1) AS moyenne_courses
+SELECT r.zone_id, z.zone, r.heure, ROUND(r.moyenne_courses, 1) AS moyenne_courses
 FROM gold.ref_historique_demande r
-JOIN gold.dim_zone z ON z.id_zone = r.pu_location_id
+JOIN gold.dim_zone z ON z.id_zone = r.zone_id
 WHERE r.jour_semaine = 1 AND r.heure BETWEEN 7 AND 9
 ORDER BY r.moyenne_courses DESC
 LIMIT 15;
@@ -70,9 +70,9 @@ ORDER BY nb_rejets DESC;
 -- Q8. Trajets longs : durée réelle contre durée médiane de la zone de départ (rapport 2x).
 SELECT f.id_zone_depart, z.zone, COUNT(*) AS nb_courses_lentes
 FROM gold.fait_course f
-JOIN gold.ref_duree_mediane_zone m ON m.pu_location_id = f.id_zone_depart
+JOIN gold.ref_duree_mediane_zone m ON m.zone_id = f.id_zone_depart
 JOIN gold.dim_zone z ON z.id_zone = f.id_zone_depart
-WHERE f.duree_s > 2 * m.mediane_duree_s
+WHERE f.duree_s > 2 * m.duree_mediane_s
 GROUP BY f.id_zone_depart, z.zone
 ORDER BY nb_courses_lentes DESC
 LIMIT 10;

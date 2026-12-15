@@ -76,13 +76,13 @@ def test_moyenne_historique_compte_les_jours_sans_course(spark, make_bronze, zon
     fait = build_fait_course(_silver(make_bronze, [{
         "tpep_pickup_datetime": datetime(2025, 3, 3, 8, 5), "tpep_dropoff_datetime": datetime(2025, 3, 3, 8, 20)}]))
     ref = build_ref_historique_demande(spark, fait, build_dim_zone(zones), date(2025, 3, 1), date(2025, 3, 31))
-    r = ref.filter((F.col("pu_location_id") == 161) & (F.col("jour_semaine") == 1) & (F.col("heure") == 8)).collect()[0]
+    r = ref.filter((F.col("zone_id") == 161) & (F.col("jour_semaine") == 1) & (F.col("heure") == 8)).collect()[0]
     assert r["nb_jours"] == 5 and r["moyenne_courses"] == pytest.approx(0.2)
     # Une zone sans aucune course existe quand même, à 0 (et non absente).
-    calme = ref.filter((F.col("pu_location_id") == 7) & (F.col("jour_semaine") == 1) & (F.col("heure") == 8)).collect()[0]
+    calme = ref.filter((F.col("zone_id") == 7) & (F.col("jour_semaine") == 1) & (F.col("heure") == 8)).collect()[0]
     assert calme["moyenne_courses"] == 0.0
     # Les zones 264/265 ne sont pas des zones de départ.
-    assert ref.filter(F.col("pu_location_id").isin(264, 265)).count() == 0
+    assert ref.filter(F.col("zone_id").isin(264, 265)).count() == 0
     assert ref.count() == 263 * 7 * 24
 
 
@@ -90,7 +90,7 @@ def test_mediane_des_durees(make_bronze):
     d = lambda m: {"tpep_dropoff_datetime": datetime(2025, 3, 5, 8, 10 + m)}  # noqa: E731
     fait = build_fait_course(_silver(make_bronze, [d(5), d(10), d(30)]))  # 300, 600, 1800 s
     r = build_ref_duree_mediane_zone(fait).collect()[0]
-    assert r["mediane_duree_s"] == 600.0 and r["nb_courses"] == 3
+    assert r["duree_mediane_s"] == 600.0 and r["nb_courses"] == 3
 
 
 def test_profil_de_demande_ajoute_le_reseau(spark, make_bronze, zones):

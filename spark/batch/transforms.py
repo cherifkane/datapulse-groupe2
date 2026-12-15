@@ -398,7 +398,7 @@ def build_ref_historique_demande(
     sur les jours d'activité et serait trop haute pour les zones calmes.
     """
     zones = dim_zone.filter(~F.col("id_zone").isin(*NON_NYC_ZONES)).select(
-        F.col("id_zone").alias("pu_location_id")
+        F.col("id_zone").alias("zone_id")
     )
     days = spark.range(1).select(
         F.explode(
@@ -410,19 +410,19 @@ def build_ref_historique_demande(
 
     counts = (
         fait.select(
-            F.col("id_zone_depart").alias("pu_location_id"),
+            F.col("id_zone_depart").alias("zone_id"),
             F.to_date("pickup_ts").alias("date"),
             F.hour("pickup_ts").alias("heure"),
         )
-        .groupBy("pu_location_id", "date", "heure")
+        .groupBy("zone_id", "date", "heure")
         .agg(F.count("*").alias("nb"))
     )
     full = (
-        calendar.join(counts, ["pu_location_id", "date", "heure"], "left")
+        calendar.join(counts, ["zone_id", "date", "heure"], "left")
         .withColumn("nb", F.coalesce("nb", F.lit(0)))
         .withColumn("jour_semaine", iso_dow(F.col("date")))
     )
-    return full.groupBy("pu_location_id", "jour_semaine", "heure").agg(
+    return full.groupBy("zone_id", "jour_semaine", "heure").agg(
         F.avg("nb").alias("moyenne_courses"),
         F.stddev_pop("nb").alias("ecart_type_courses"),
         F.sum("nb").cast("long").alias("total_courses"),
@@ -431,8 +431,8 @@ def build_ref_historique_demande(
 
 
 def build_ref_duree_mediane_zone(fait: DataFrame) -> DataFrame:
-    return fait.groupBy(F.col("id_zone_depart").alias("pu_location_id")).agg(
-        F.percentile_approx("duree_s", 0.5, 10000).cast("double").alias("mediane_duree_s"),
+    return fait.groupBy(F.col("id_zone_depart").alias("zone_id")).agg(
+        F.percentile_approx("duree_s", 0.5, 10000).cast("double").alias("duree_mediane_s"),
         F.count("*").alias("nb_courses"),
     )
 
@@ -441,7 +441,7 @@ def build_agg_profil_demande(ref_hist: DataFrame) -> DataFrame:
     """Indicateur 6 : profil par zone ; zone_id = 0 = ensemble du réseau
     (carte de chaleur globale 7 jours x 24 heures)."""
     par_zone = ref_hist.select(
-        F.col("pu_location_id").alias("zone_id"), "jour_semaine", "heure",
+        "zone_id", "jour_semaine", "heure",
         "moyenne_courses", "total_courses", "nb_jours",
     )
     reseau = ref_hist.groupBy("jour_semaine", "heure").agg(
