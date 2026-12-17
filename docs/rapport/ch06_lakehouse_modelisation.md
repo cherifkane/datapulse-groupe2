@@ -62,6 +62,16 @@ Limite à signaler : après l'`ALTER`, un `VERSION AS OF` ancien lit le schéma 
 
 ## 6.5 Entretien des tables
 
-Le streaming écrit des micro-lots donc de petits fichiers (`sql/maintenance.sql` : taille moyenne des
-fichiers, `rewrite_data_files`). Décision de compaction : [À DÉCIDER après mesure]. `expire_snapshots` n'est
-jamais lancé sur `fait_course`, pour conserver le time travel démontré.
+Le streaming écrit un micro-lot par déclenchement, donc de nombreux petits fichiers dans trois tables :
+`bronze.trip_events_raw`, `silver.trip_events` et `gold.indicateurs_temps_reel`. Les tables batch, elles,
+reçoivent un seul gros chargement par mois et ne sont pas concernées.
+
+Démarche (`sql/maintenance.sql`) : (1) mesurer le nombre de fichiers et leur taille moyenne via la table
+système `…files` de chaque table ; (2) compacter avec `rewrite_data_files` (cible 128 Mo) seulement si la taille
+moyenne est très inférieure à 1 Mo ; (3) mesurer de nouveau et consigner l'avant / après.
+Résultat : [À MESURER : fichiers et taille moyenne avant / après, par table ; décision de compaction].
+
+Précautions : la compaction crée un nouvel instantané mais les anciens fichiers restent référencés par les
+anciens instantanés, donc aucune place n'est libérée tant que `expire_snapshots` n'est pas lancé.
+`expire_snapshots` n'est jamais lancé sur `gold.fait_course`, pour conserver le time travel démontré en 6.4.
+La partition `days()` des tables du flux limite déjà la portée d'une compaction à un jour de données.
