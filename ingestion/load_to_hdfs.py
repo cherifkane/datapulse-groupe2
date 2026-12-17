@@ -3,7 +3,7 @@
 
 Arborescence cible (zone bronze, une partition par jour de données) :
     /datalake/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet
-    /datalake/bronze/taxi_zones/date=AAAA-MM-JJ/taxi_zone_lookup.csv
+    /datalake/bronze/taxi_zones/date=2025-01-01/taxi_zone_lookup.csv
 
 Idempotence : on écrit d'abord dans un dossier temporaire, on vérifie les
 tailles, puis on REMPLACE la partition entière. Relancer la même date laisse
@@ -27,12 +27,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import date
 from pathlib import Path
 
 BATCH_MONTHS = [f"2025-{m:02d}" for m in range(1, 7)]
 REPLAY_MONTH = "2025-07"
 ROOT = "/datalake/bronze"
+# La table des zones est un référentiel unique : une seule partition, réécrite à l'identique
+# à chaque exécution (sinon chaque jour créerait une nouvelle copie).
+ZONES_DATE = "2025-01-01"
 
 
 # --------------------------------------------------------------------------- moteurs
@@ -165,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--raw", default="data/raw", help="dossier des fichiers téléchargés")
     p.add_argument("--months", nargs="+", default=BATCH_MONTHS, help="mois AAAA-MM à déposer")
     p.add_argument("--no-zones", action="store_true", help="ne dépose pas la table des zones")
-    p.add_argument("--zones-date", default=date.today().isoformat(), help="partition date= de la table des zones")
+    p.add_argument("--zones-date", default=ZONES_DATE, help="partition date= de la table des zones (fixe)")
     p.add_argument("--backend", choices=["docker", "webhdfs"], default=os.getenv("HDFS_BACKEND", "docker"))
     p.add_argument("--webhdfs-url", default=os.getenv("WEBHDFS_URL", "http://namenode:9870"))
     p.add_argument("--root", default=ROOT)
