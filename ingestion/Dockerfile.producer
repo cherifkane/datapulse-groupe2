@@ -1,0 +1,10 @@
+# Producteur Kafka DataPulse. Build depuis la racine du dépôt :
+#   docker build -f ingestion/Dockerfile.producer -t datapulse-producer .
+# Compatible linux/arm64 (VM Oracle Ampere) et amd64 : toutes les dépendances ont des wheels.
+FROM python:3.12-slim
+WORKDIR /app
+COPY ingestion/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY ingestion/producer.py .
+# /data/replay (volume) contient le Parquet de juillet 2025 et le fichier d'état de reprise.
+CMD ["python", "-u", "producer.py"]
