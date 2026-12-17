@@ -19,9 +19,18 @@ def statements(text: str):
     return [s.strip() for s in text.split(";") if s.strip()]
 
 
+def default_sql_dir():
+    """SQL_DIR (variable d'environnement), sinon ../../sql du dépôt, sinon /opt/sql (conteneur Airflow)."""
+    candidates = [os.getenv("SQL_DIR"), os.path.join(os.path.dirname(__file__), "..", "..", "sql"), "/opt/sql"]
+    for c in candidates:
+        if c and os.path.isfile(os.path.join(c, FILES[0])):
+            return c
+    return candidates[1]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sql-dir", default=os.path.join(os.path.dirname(__file__), "..", "..", "sql"))
+    ap.add_argument("--sql-dir", default=default_sql_dir())
     a = ap.parse_args()
     spark = get_spark("init_lakehouse")
     for f in FILES:

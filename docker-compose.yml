@@ -362,6 +362,7 @@ services:
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./spark:/opt/jobs:ro
+      - ./sql:/opt/sql:ro
       - ./ingestion:/opt/ingestion:ro
       - tlc-data:/opt/data
       - airflow-logs:/opt/airflow/logs
