@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from download_tlc import BATCH_MONTHS
@@ -39,3 +40,25 @@ def verify_loaded(hdfs, month: str, manifest: Path) -> dict:
     if got != expected:
         raise RuntimeError(f"{name} : taille HDFS {got} différente de la taille locale {expected}")
     return {"file": name, "bytes": got, "rows": entries[name]["rows"]}
+
+
+# ---------------------------------------------------------------- spark-submit (DAG quotidien)
+SPARK_MASTER = os.getenv("SPARK_MASTER_URL", "spark://spark-master:7077")
+JOBS_DIR = os.getenv("SPARK_JOBS_DIR", "/opt/jobs")   # ./spark monté dans le conteneur Airflow
+
+
+def spark_submit_cmd(script: str, *args: str, driver_memory: str | None = None,
+                     executor_memory: str | None = None, cores: int | None = None) -> str:
+    """Ligne de commande spark-submit (mode client) ; `script` est relatif à /opt/jobs.
+
+    Mémoire par défaut : 1 Go d'exécuteur et 2 cœurs, pour tenir à côté du streaming sur un
+    worker de 2 Go (réglable par BATCH_EXECUTOR_MEMORY, BATCH_DRIVER_MEMORY, BATCH_CORES).
+    """
+    parts = [
+        "spark-submit", "--master", SPARK_MASTER, "--deploy-mode", "client",
+        "--driver-memory", driver_memory or os.getenv("BATCH_DRIVER_MEMORY", "768m"),
+        "--executor-memory", executor_memory or os.getenv("BATCH_EXECUTOR_MEMORY", "1g"),
+        "--total-executor-cores", str(cores or int(os.getenv("BATCH_CORES", "2"))),
+        f"{JOBS_DIR}/{script}", *args,
+    ]
+    return " ".join(parts)

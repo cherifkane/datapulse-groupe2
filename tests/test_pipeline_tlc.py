@@ -57,3 +57,21 @@ def test_verify_loaded_detecte_une_taille_differente(tmp_path):
 def test_verify_loaded_fichier_absent_de_hdfs(tmp_path):
     with pytest.raises(RuntimeError):
         p.verify_loaded(FakeHdfs(), "2025-03", _manifest(tmp_path, 100))
+
+
+def test_spark_submit_cmd_par_defaut():
+    cmd = p.spark_submit_cmd("batch/bronze_load.py", "--date", "2025-03-01")
+    assert cmd.startswith("spark-submit --master spark://spark-master:7077 --deploy-mode client")
+    assert "--executor-memory 1g" in cmd and "--total-executor-cores 2" in cmd
+    assert cmd.endswith("/opt/jobs/batch/bronze_load.py --date 2025-03-01")
+
+
+def test_spark_submit_cmd_parametres_explicites():
+    cmd = p.spark_submit_cmd("quality/checks.py", executor_memory="512m", cores=1, driver_memory="512m")
+    assert "--executor-memory 512m" in cmd and "--total-executor-cores 1" in cmd
+    assert "--driver-memory 512m" in cmd
+
+
+def test_spark_submit_cmd_conserve_les_modeles_jinja():
+    cmd = p.spark_submit_cmd("batch/silver_to_gold.py", "--date", "{{ ti.xcom_pull(task_ids='resolve_month') }}-01")
+    assert "{{ ti.xcom_pull(task_ids='resolve_month') }}-01" in cmd
