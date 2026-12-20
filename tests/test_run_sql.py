@@ -27,16 +27,16 @@ def test_parametre_manquant_ignore_sans_echec(spark):
 
 
 def test_erreur_comptee_et_suite_executee_avec_keep_going(spark):
-    sql = "SELECT * FROM table_inexistante_xyz;\nSELECT 42 AS reponse;"
+    sql = "SELECT * FROM table_inexistante_xyz;\nSELECT 987654 AS reponse;"
     failures, out = _run(spark, sql, keep_going=True)
     assert failures == 1
-    assert "ERREUR" in out and "42" in out
+    assert "ERREUR" in out and "987654" in out
 
 
 def test_arret_a_la_premiere_erreur_sans_keep_going(spark):
-    sql = "SELECT * FROM table_inexistante_xyz;\nSELECT 42 AS reponse;"
+    sql = "SELECT * FROM table_inexistante_xyz;\nSELECT 987654 AS reponse;"
     failures, out = _run(spark, sql, keep_going=False)
-    assert failures == 1 and "42" not in out
+    assert failures == 1 and "987654" not in out
 
 
 def test_instruction_sans_resultat_ne_plante_pas(spark):

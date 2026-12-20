@@ -29,6 +29,7 @@ def spark():
         .config("spark.sql.shuffle.partitions", "2")
         .config("spark.default.parallelism", "2")
         .config("spark.ui.enabled", "false")
+        .config("spark.hadoop.fs.defaultFS", "file:///")
         .config("spark.driver.memory", "1g")
         .getOrCreate()
     )

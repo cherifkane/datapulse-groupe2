@@ -1,0 +1,13 @@
+apiVersion: 1
+datasources:
+  - name: Cassandra DataPulse
+    uid: datapulse-cassandra
+    type: hadesarchitect-cassandra-datasource
+    access: proxy
+    url: cassandra:9042
+    isDefault: true
+    editable: false
+    jsonData:
+      keyspace: datapulse
+      consistency: ONE
+      timeout: 10000
