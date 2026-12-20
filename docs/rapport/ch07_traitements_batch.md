@@ -55,7 +55,18 @@ Les deux résultats sont identiques (`diff` dans `benchmark.sh`, et test `test_m
 
 ## 7.5 Tests
 
-Quarante-cinq tests `pytest` (Spark local, sans Docker) : un test par règle de quarantaine, premier motif gagnant,
-doublons, conservation des lignes, imputations, schémas de mois différents, calendrier `dim_temps`, jour ISO,
-absence de clés orphelines (et détection d'un orphelin), moyenne historique **avec zéros**, médiane, top 10,
-vitesse pondérée, équivalence MapReduce/Spark, chaîne Parquet → gold. [CAPTURE : sortie verte de `pytest tests/`.]
+Tests `pytest` (Spark local, sans Docker, `make test`) : un test par règle de quarantaine, premier motif
+gagnant, doublons, conservation des lignes, imputations, schémas de mois différents, calendrier `dim_temps`,
+jour ISO, absence de clés orphelines (et détection d'un orphelin), moyenne historique **avec zéros**, médiane,
+top 10, vitesse pondérée, équivalence MapReduce / Spark, chaîne Parquet → gold, et compte rendu des captures
+(`run_sql.py`). Ils sont lancés à chaque pull request par GitHub Actions (Java 17, Python 3.11).
+[CAPTURE : sortie verte de `pytest tests/` et de la CI, avec l'heure.]
+
+## 7.6 Exécution complète et rejeu
+
+`spark/batch/run_pipeline.sh` charge les six mois (bronze, silver, étoile), puis calcule les références et les
+indicateurs une fois sur tout l'historique. Chaque étape est chronométrée dans `docs/mesures/pipeline_temps.csv`
+et les lignes de chaque zone du lakehouse sont consignées dans `docs/mesures/lignes_par_zone.json`.
+Chaque job remplace atomiquement la partition de son mois : relancer un mois donne le même nombre de lignes.
+Résultat : [À MESURER : durée par étape, lignes bronze / silver / quarantaine / gold, valeur de
+`SHUFFLE_PARTITIONS` retenue et conditions : 1 worker, 2 cœurs, 1 Go par exécuteur].
