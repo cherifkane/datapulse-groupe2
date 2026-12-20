@@ -1,0 +1,68 @@
+# Point d'entrée HTTPS unique. Variables (docker-compose.yml) :
+#   DOMAIN   nom de domaine public (Let's Encrypt automatique), « localhost » (certificat interne, tests)
+#            ou « :80 » derrière un tunnel Cloudflare (le certificat HTTPS est alors celui de Cloudflare)
+#   CORRECTEUR_HASH / ADMIN_HASH : hachages bcrypt calculés au démarrage depuis .env (jamais de mot de passe ici)
+{
+	email {$ACME_EMAIL:admin@example.org}
+}
+
+{$DOMAIN:localhost} {
+	encode gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# Tableau de bord : Grafana a sa propre authentification (comptes admin et correcteur = Viewer).
+	handle /grafana* {
+		reverse_proxy grafana:3000
+	}
+
+	# Airflow : authentification Airflow (correcteur = rôle Viewer).
+	handle /airflow* {
+		reverse_proxy airflow-webserver:8080
+	}
+
+	# API REST (bonus) : /api/health public, le reste protégé.
+	handle /api/health {
+		uri strip_prefix /api
+		reverse_proxy api:8000
+	}
+	handle /api/* {
+		basic_auth {
+			correcteur {$CORRECTEUR_HASH}
+			admin {$ADMIN_HASH}
+		}
+		uri strip_prefix /api
+		reverse_proxy api:8000
+	}
+
+	# Kafdrop : lecture seule (toute méthode d'écriture est refusée, donc pas de suppression de topic).
+	handle /kafka* {
+		basic_auth {
+			correcteur {$CORRECTEUR_HASH}
+			admin {$ADMIN_HASH}
+		}
+		@ecriture method POST PUT PATCH DELETE
+		respond @ecriture "Lecture seule" 403
+		reverse_proxy kafdrop:9000
+	}
+
+	# Interface du master Spark (prefixe retiré, liens réécrits par spark.ui.reverseProxyUrl).
+	handle_path /spark* {
+		basic_auth {
+			correcteur {$CORRECTEUR_HASH}
+			admin {$ADMIN_HASH}
+		}
+		reverse_proxy spark-master:8080
+	}
+
+	handle / {
+		redir * /grafana/ 302
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

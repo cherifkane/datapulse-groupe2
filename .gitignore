@@ -22,3 +22,5 @@ __pycache__/
 .vscode/
 .DS_Store
 *.log
+.env.bak.*
+.apply_backup/
