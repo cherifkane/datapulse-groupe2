@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DataPulse – Console</title>
+    <style>
+        :root{--bg:#f4f6f9;--panel:#fff;--ink:#17202a;--mute:#5d6b7a;--line:#dfe5ec;--brand:#1f6f5c;--brand2:#e8f3ef;
+        --ok:#1b8a4b;--warn:#c27c0e;--bad:#c0392b;--term:#0f1720;--termink:#d7e0ea;--shadow:0 1px 3px rgba(20,30,40,.08)}
+        @media (prefers-color-scheme:dark){:root{--bg:#10161d;--panel:#18212b;--ink:#e6edf3;--mute:#93a1b0;--line:#2a3643;--brand:#3fb594;--brand2:#173028;--term:#0a0f14;--shadow:none}}
+        *{box-sizing:border-box}
+        body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+        nav{width:232px;background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+        nav h1{font-size:18px;margin:2px 8px 2px;color:var(--brand)} nav small{color:var(--mute);margin:0 8px 14px;display:block}
+        nav a.item{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;color:var(--ink);text-decoration:none;cursor:pointer}
+        nav a.item:hover{background:var(--brand2)} nav a.item.active{background:var(--brand);color:#fff}
+        nav .who{margin-top:auto;font-size:13px;color:var(--mute);padding:8px}
+        main{flex:1;padding:24px 28px;max-width:1280px}
+        h2{margin:0 0 4px;font-size:22px} .sub{color:var(--mute);margin:0 0 18px}
+        .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+        .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+        .kpi .v{font-size:26px;font-weight:650;margin-top:2px}.kpi .l{color:var(--mute);font-size:13px}
+        .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+        a.tile{display:block;text-decoration:none;color:inherit}a.tile:hover{border-color:var(--brand)}
+        .tile b{display:block;font-size:16px}.tile span{color:var(--mute);font-size:13px}
+        button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+        button:hover{border-color:var(--brand)} button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+        button.danger{color:var(--bad)} button:disabled{opacity:.45;cursor:not-allowed}
+        table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+        th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px} th{background:var(--brand2);font-weight:600}
+        tr:last-child td{border-bottom:0}.right{text-align:right}
+        .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--mute)}
+        .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+        .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+        pre.term{background:var(--term);color:var(--termink);border-radius:10px;padding:14px;overflow:auto;max-height:480px;min-height:80px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:10px 0}
+        pre.term .g{color:#5fd38d}pre.term .r{color:#ff6b6b}pre.term .y{color:#f0c35a}
+        .banner{background:#fff6e5;border:1px solid #f0d49b;color:#7a5200;padding:10px 14px;border-radius:10px;margin-bottom:14px;display:none}
+        @media (prefers-color-scheme:dark){.banner{background:#33290f;border-color:#6b5420;color:#f0d49b}}
+        textarea,select,input{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+        textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+        .bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--brand)}
+        .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:24px}
+        .modal .box{background:var(--panel);border-radius:12px;max-width:1000px;width:100%;max-height:90vh;overflow:auto;padding:16px}
+        .toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;display:none;z-index:9}
+        .page{display:none}.page.active{display:block}
+    </style>
+</head>
+<body>
+<nav>
+    <h1>DataPulse</h1><small>Console de la plateforme</small>
+    <a class="item active" data-page="home">🏠 Accueil</a>
+    <a class="item" data-page="services">🧩 Services</a>
+    <a class="item" data-page="pipeline">⚙️ Pipeline</a>
+    <a class="item" data-page="query">🔎 Requêtes</a>
+    <a class="item" data-page="verify">✅ Vérification</a>
+    <a class="item" data-page="memory">📊 Mémoire</a>
+    <div class="who" id="who">…</div>
+</nav>
+<main>
+    <div class="banner" id="ro">Mode lecture seule : connectez-vous avec le compte <b>admin</b> pour lancer des actions (redémarrage, chargement, requêtes).</div>
+
+    <section class="page active" id="page-home">
+        <h2>Accueil</h2><p class="sub">État général et accès aux interfaces. Actualisation automatique toutes les 10 s.</p>
+        <div class="grid" id="kpis"></div>
+        <div id="problems" style="margin:14px 0"></div>
+        <h3>Interfaces</h3>
+        <div class="grid">
+            <a class="card tile" href="/grafana/" target="_blank"><b>📈 Tableau de bord</b><span>Grafana : les 8 indicateurs</span></a>
+            <a class="card tile" href="/airflow/" target="_blank"><b>🛠️ Airflow</b><span>DAGs, runs, journaux</span></a>
+            <a class="card tile" href="/kafka/" target="_blank"><b>📨 Kafka</b><span>Kafdrop : topic trips, partitions</span></a>
+            <a class="card tile" href="/spark/" target="_blank"><b>⚡ Spark</b><span>Master, workers, applications</span></a>
+            <a class="card tile" href="/api/docs" target="_blank"><b>🔌 API REST</b><span>Documentation interactive</span></a>
+            <a class="card tile" id="hdfs" href="#" target="_blank"><b>🗄️ HDFS</b><span>Navigateur de fichiers (machine hôte uniquement)</span></a>
+        </div>
+    </section>
+
+    <section class="page" id="page-services">
+        <h2>Services</h2><p class="sub">Un conteneur par service. Les services « init » s'exécutent une fois puis s'arrêtent : c'est normal.</p>
+        <table><thead><tr><th>Service</th><th>État</th><th>Statut Docker</th><th class="right">Actions</th></tr></thead><tbody id="svc"></tbody></table>
+    </section>
+
+    <section class="page" id="page-pipeline">
+        <h2>Pipeline</h2><p class="sub">Chargement de l'historique (batch) et préparation du streaming.</p>
+        <div class="card">
+            <b>1. Préparer</b>
+            <div class="row">
+                <button class="needs-admin" onclick="act('init_tables',{},'term-pipe')">Créer les tables Iceberg du streaming</button>
+                <button class="needs-admin" onclick="act('unpause_dags',{},'term-pipe')">Activer les DAGs Airflow</button>
+                <button class="needs-admin" onclick="act('restart',{service:'streaming'},'term-pipe')">Redémarrer le streaming</button>
+            </div>
+            <b>2. Charger un mois d'historique</b> <span class="sub">(un seul à la fois ; attendre le « success » dans Airflow avant le suivant)</span>
+            <div class="row" id="months"></div>
+            <label><input type="checkbox" id="force"> forcer (retélécharger et redéposer)</label>
+            <b style="display:block;margin-top:12px">3. Suivre</b>
+            <div class="row"><button class="needs-admin" onclick="act('airflow_runs',{},'term-pipe')">Derniers runs Airflow</button>
+                <a href="/airflow/" target="_blank"><button>Ouvrir Airflow ↗</button></a></div>
+        </div>
+        <pre class="term" id="term-pipe">Les résultats des actions s'affichent ici.</pre>
+    </section>
+
+    <section class="page" id="page-query">
+        <h2>Requêtes</h2><p class="sub">Lecture seule. SQL sur le lakehouse Iceberg (Spark Thrift) ou CQL sur la restitution Cassandra.</p>
+        <div class="row"><select id="qkind" onchange="fillPresets()"><option value="sql">SQL – Iceberg (Spark)</option><option value="cql">CQL – Cassandra</option></select>
+            <select id="qpreset" onchange="usePreset()"></select></div>
+        <textarea id="qtext" spellcheck="false"></textarea>
+        <div class="row"><button class="primary needs-admin" onclick="runQuery()">Exécuter</button></div>
+        <pre class="term" id="term-query">Choisissez une requête prête à l'emploi ou écrivez la vôtre.</pre>
+    </section>
+
+    <section class="page" id="page-verify">
+        <h2>Vérification</h2><p class="sub">Exécute <code>verify.sh</code> : services, Kafka, lignes par zone, Airflow, fraîcheur. Durée : moins de 2 minutes.</p>
+        <div class="row"><button class="primary needs-admin" onclick="act('verify',{quick:false},'term-verify')">Vérification complète</button>
+            <button class="needs-admin" onclick="act('verify',{quick:true},'term-verify')">Rapide (sans comptages Iceberg)</button></div>
+        <pre class="term" id="term-verify">La sortie s'affiche ici (copiable dans GRADING.md et l'annexe C du rapport).</pre>
+    </section>
+
+    <section class="page" id="page-memory">
+        <h2>Mémoire</h2><p class="sub">Consommation réelle des conteneurs (équivalent de <code>docker stats</code>) face au budget de 11 Go du profil léger.</p>
+        <div class="row"><button class="primary" onclick="loadStats()">Mesurer maintenant</button><button onclick="copyMd()">Copier au format Markdown</button><span id="stamp" class="sub"></span></div>
+        <div class="card" id="membox" style="display:none"><div id="memsum"></div><div class="bar" style="margin:8px 0"><i id="membar"></i></div></div>
+        <table style="margin-top:12px"><thead><tr><th>Service</th><th class="right">Mémoire (Mio)</th><th class="right">Limite</th><th class="right">% limite</th><th class="right">CPU</th></tr></thead><tbody id="memrows"></tbody></table>
+    </section>
+</main>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box">
+    <div class="row"><b id="mtitle"></b><span style="flex:1"></span><button onclick="closeModal()">Fermer</button></div>
+    <pre class="term" id="mlog" style="max-height:70vh"></pre></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+    const BASE = '/console';
+    let ME = {user:'?', admin:false}, LAST_STATS = null;
+    const $ = s => document.querySelector(s);
+    const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+    function ansi(s){let o=esc(s).replace(/\x1b\[32m/g,'<span class="g">').replace(/\x1b\[31m/g,'<span class="r">').replace(/\x1b\[33m/g,'<span class="y">').replace(/\x1b\[[0-9;]*m/g,m=>'</span>');return o}
+    async function api(path, opt){const r=await fetch(BASE+path,opt);let j={};try{j=await r.json()}catch(e){}
+      if(!r.ok) throw new Error(j.detail||('HTTP '+r.status)); return j}
+    function post(name, body){return api('/api/actions/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+
+    /* navigation */
+    document.querySelectorAll('nav a.item').forEach(a=>a.onclick=()=>{
+      document.querySelectorAll('nav a.item').forEach(x=>x.classList.toggle('active',x===a));
+      document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+a.dataset.page));
+      location.hash=a.dataset.page; if(a.dataset.page==='services')refresh();});
+    if(location.hash){const a=document.querySelector(`nav a[data-page="${location.hash.slice(1)}"]`);if(a)a.click()}
+
+    /* tâches longues avec affichage en direct */
+    async function act(name, body, termId){
+      const term=$('#'+termId); term.textContent='Démarrage…';
+      try{ const {job_id}=await post(name,body); poll(job_id,term,0,'') }
+      catch(e){ term.textContent='⚠ '+e.message; toast(e.message) }
+    }
+    async function poll(id, term, since, acc){
+      try{ const j=await api(`/api/jobs/${id}?since=${since}`); acc+= (acc&&j.lines.length?'\n':'')+j.lines.join('\n');
+        term.innerHTML=ansi(acc)+(j.status==='running'?`\n<span class="y">… en cours (${j.elapsed} s)</span>`:`\n<span class="${j.status==='done'?'g':'r'}">— ${j.status==='done'?'terminé':'échec (code '+j.returncode+')'} en ${j.elapsed} s</span>`);
+        term.scrollTop=term.scrollHeight;
+        if(j.status==='running') setTimeout(()=>poll(id,term,j.next,acc),1000); else refresh();
+      }catch(e){ term.textContent+='\n⚠ '+e.message }
+    }
+
+    /* accueil + services */
+    function dot(c){ if(c.oneshot) return c.state==='exited'&&c.status.includes('Exited (0)')?'ok':'bad';
+      if(c.state!=='running') return 'bad'; return c.health==='unhealthy'?'bad':c.health==='starting'?'warn':'ok' }
+    async function refresh(){
+      try{ const o=await api('/api/overview'); renderOverview(o) }catch(e){ $('#kpis').innerHTML='<div class="card bad">'+esc(e.message)+'</div>' }
+    }
+    function kpi(l,v,cls){return `<div class="card kpi"><div class="l">${l}</div><div class="v ${cls||''}">${v}</div></div>`}
+    function renderOverview(o){
+      const a=o.api||{}, s=a.streaming==='ok'?'ok':(a.streaming==='périmé'?'warn':'bad');
+      $('#kpis').innerHTML = kpi('Services actifs',`${o.running} / ${o.permanent}`, o.running===o.permanent?'ok':'bad')
+       + kpi('Streaming',`${a.streaming||'?'}${a.streaming_age_s!=null?' ('+a.streaming_age_s+' s)':''}`,s)
+       + kpi('Cassandra',a.cassandra||'?',a.cassandra==='ok'?'ok':'bad')
+       + kpi('Débit producteur',(o.producer.match(/rate_10s=([\d.]+) ev\/s/)||[,'—'])[1]+' ev/s','')
+      $('#problems').innerHTML = o.problems.length?`<div class="card bad"><b>À vérifier :</b> ${o.problems.map(esc).join(', ')}</div>`:'';
+      $('#svc').innerHTML = o.services.map(c=>{ const d=dot(c), svc=esc(c.service);
+        const acts = c.service==='console'?'' : `<button onclick="showLogs('${svc}')">Journaux</button>
+          <button class="needs-admin" onclick="svcAct('restart','${svc}')">Redémarrer</button>`+
+          (c.state==='running'?(c.service==='caddy'?'':`<button class="needs-admin danger" onclick="svcAct('stop','${svc}')">Arrêter</button>`):`<button class="needs-admin" onclick="svcAct('start','${svc}')">Démarrer</button>`);
+        return `<tr><td><span class="dot ${d}"></span><b>${svc}</b>${c.oneshot?' <small>(init)</small>':''}</td><td>${esc(c.state)}${c.health?' · '+c.health:''}</td><td>${esc(c.status)}</td><td class="right">${acts}</td></tr>`}).join('');
+      applyRole();
+    }
+    async function svcAct(kind, svc){
+      if(kind!=='start' && !confirm(`${kind==='stop'?'Arrêter':'Redémarrer'} le service « ${svc} » ?`)) return;
+      try{ const {job_id}=await post(kind,{service:svc}); toast(`${kind} ${svc} : en cours…`); watch(job_id) }catch(e){toast(e.message)}
+    }
+    async function watch(id){ const j=await api(`/api/jobs/${id}`); if(j.status==='running') return setTimeout(()=>watch(id),1500);
+      toast(j.status==='done'?'Terminé':'Échec : '+j.lines.slice(-1)[0]); refresh() }
+    async function showLogs(svc){ $('#mtitle').textContent='Journaux – '+svc+' (200 dernières lignes)'; $('#mlog').textContent='Chargement…'; $('#modal').style.display='flex';
+      try{ const r=await api('/api/logs/'+svc); $('#mlog').textContent=r.text||'(vide)'; $('#mlog').scrollTop=1e9 }catch(e){ $('#mlog').textContent=e.message } }
+    function closeModal(){ $('#modal').style.display='none' }
+
+    /* pipeline */
+    $('#months').innerHTML=['2025-01','2025-02','2025-03','2025-04','2025-05','2025-06'].map(m=>`<button class="needs-admin" onclick="act('trigger_month',{month:'${m}',force:$('#force').checked},'term-pipe')">${m}</button>`).join('');
+
+    /* requêtes */
+    const PRESETS={
+     sql:[['Tables de la zone gold','SHOW TABLES IN lake.gold'],
+      ['Lignes par table (bronze, silver, gold)',"SELECT 'bronze.yellow_trips_raw' AS tbl, COUNT(*) AS n FROM lake.bronze.yellow_trips_raw UNION ALL SELECT 'silver.yellow_trips', COUNT(*) FROM lake.silver.yellow_trips UNION ALL SELECT 'silver.trip_events', COUNT(*) FROM lake.silver.trip_events UNION ALL SELECT 'gold.fait_course', COUNT(*) FROM lake.gold.fait_course UNION ALL SELECT 'gold.indicateurs_temps_reel', COUNT(*) FROM lake.gold.indicateurs_temps_reel"],
+      ['Instantanés Iceberg de fait_course (time travel)','SELECT snapshot_id, committed_at, operation FROM lake.gold.fait_course.snapshots ORDER BY committed_at'],
+      ['Schéma de la table de faits','DESCRIBE lake.gold.fait_course'],
+      ['Derniers indicateurs temps réel','SELECT indicateur, zone_id, fin_fenetre, valeur, valeur_reference, ecart_pct, nb_courses FROM lake.gold.indicateurs_temps_reel ORDER BY maj_ts DESC LIMIT 15'],
+      ['Rejets du flux par motif','SELECT motif_rejet, COUNT(*) AS n FROM lake.silver.trip_events_quarantine GROUP BY motif_rejet ORDER BY n DESC'],
+      ['Top zones par mois','SELECT * FROM lake.gold.agg_top_zones_mois ORDER BY mois DESC, rang LIMIT 20']],
+     cql:[['Heartbeat des jobs','SELECT job_name, written_at, rows_written FROM datapulse.pipeline_heartbeat'],
+      ['Zones suivies en temps réel','SELECT COUNT(*) FROM datapulse.demand_zone_current'],
+      ['Demande par zone (échantillon)','SELECT * FROM datapulse.demand_zone_current LIMIT 10'],
+      ['Courses par minute (réseau)',"SELECT * FROM datapulse.network_rate WHERE scope = 'nyc' LIMIT 10"],
+      ['Top zones de juin 2025',"SELECT * FROM datapulse.top_zones_month WHERE month = '2025-06'"],
+      ['Schéma du keyspace','DESCRIBE KEYSPACE datapulse']]};
+    function fillPresets(){const k=$('#qkind').value;$('#qpreset').innerHTML=PRESETS[k].map((p,i)=>`<option value="${i}">${esc(p[0])}</option>`).join('');usePreset()}
+    function usePreset(){$('#qtext').value=PRESETS[$('#qkind').value][+$('#qpreset').value||0][1]}
+    function runQuery(){act($('#qkind').value,{query:$('#qtext').value},'term-query')}
+    fillPresets();
+
+    /* mémoire */
+    async function loadStats(){ $('#stamp').textContent='Mesure en cours (quelques secondes)…';
+      try{ const s=await api('/api/stats'); LAST_STATS=s; const pct=Math.min(100,100*s.total_mib/s.budget_mib);
+        $('#membox').style.display='block'; $('#membar').style.width=pct+'%'; $('#membar').style.background=s.ok?'var(--brand)':'var(--bad)';
+        $('#memsum').innerHTML=`<b class="${s.ok?'ok':'bad'}">${(s.total_mib/1024).toFixed(2)} Gio</b> utilisés sur un budget de ${(s.budget_mib/1024).toFixed(0)} Gio — ${s.ok?'dans le budget':'budget dépassé'}`;
+        $('#memrows').innerHTML=s.rows.map(r=>`<tr><td>${esc(r.service)}</td><td class="right">${r.mem_mib}</td><td class="right">${esc(r.limit)}</td><td class="right">${esc(r.mem_pct)}</td><td class="right">${esc(r.cpu)}</td></tr>`).join('');
+        $('#stamp').textContent='Mesuré le '+s.taken_at }catch(e){ $('#stamp').textContent=e.message } }
+    function copyMd(){ if(!LAST_STATS) return toast('Mesurez d\'abord');
+      const s=LAST_STATS; let md=`| Service | Mémoire (Mio) | Limite | % limite | CPU |\n|---|---:|---:|---:|---:|\n`+s.rows.map(r=>`| ${r.service} | ${r.mem_mib} | ${r.limit} | ${r.mem_pct} | ${r.cpu} |`).join('\n')+`\n| **Total** | **${s.total_mib}** | budget ${s.budget_mib} | | |\n\nMesuré le ${s.taken_at} (docker stats, services permanents).`;
+      navigator.clipboard.writeText(md).then(()=>toast('Tableau Markdown copié'),()=>toast('Copie impossible')) }
+
+    /* rôle */
+    function applyRole(){ document.querySelectorAll('.needs-admin').forEach(b=>{b.disabled=!ME.admin;b.title=ME.admin?'':'Compte admin requis'}) }
+    (async()=>{ try{ME=await api('/api/me')}catch(e){} $('#who').textContent='Connecté : '+ME.user+(ME.admin?' (admin)':' (lecture seule)'); $('#ro').style.display=ME.admin?'none':'block';
+      $('#hdfs').href='http://'+location.hostname+':9870/explorer.html#/datalake'; applyRole(); refresh(); setInterval(()=>{ if(!document.hidden && $('#page-home').classList.contains('active')||$('#page-services').classList.contains('active')) refresh() },10000) })();
+</script>
+</body></html>

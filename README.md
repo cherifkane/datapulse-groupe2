@@ -21,6 +21,8 @@ Prérequis : Docker + Docker Compose, 12 Go de RAM, Java 17 et Python 3.11 (test
    dans `data/replay/` (`python ingestion/download_tlc.py --help`).
 4. `docker compose up -d --build` (premier démarrage : plusieurs minutes, Internet requis
    pour les connecteurs Spark et le plugin Grafana).
+
+4-bis. `make init-tables` : crée les tables Iceberg du streaming, puis `docker compose restart streaming`.
 5. Charger l'historique : dans Airflow, activer puis lancer `datapulse_daily` avec la configuration
    `{"month": "2025-01"}`, puis les mois suivants jusqu'à `2025-06`.
 6. `python dashboard/build_dashboard.py` si `dashboard/datapulse.json` est absent.

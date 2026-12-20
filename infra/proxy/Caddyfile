@@ -15,6 +15,18 @@
 		Strict-Transport-Security "max-age=31536000"
 	}
 
+    # Console DataPulse : navigation + opérations. Caddy authentifie et transmet l'utilisateur ;
+    # la console n'autorise les actions qu'au compte admin (le correcteur voit tout, sans rien modifier).
+    handle /console* {
+        basic_auth {
+            correcteur {$CORRECTEUR_HASH}
+            admin {$ADMIN_HASH}
+        }
+        reverse_proxy console:8080 {
+            header_up X-Console-User {http.auth.user.id}
+        }
+    }
+
 	# Tableau de bord : Grafana a sa propre authentification (comptes admin et correcteur = Viewer).
 	handle /grafana* {
 		reverse_proxy grafana:3000
@@ -60,7 +72,7 @@
 	}
 
 	handle / {
-		redir * /grafana/ 302
+		redir * /console/ 302
 	}
 	handle {
 		respond "Not found" 404

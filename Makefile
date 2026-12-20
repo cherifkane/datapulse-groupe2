@@ -18,3 +18,7 @@ env:
 	@./infra/gen-env.sh
 env-recreate:
 	@./infra/gen-env.sh --force
+
+.PHONY: init-tables
+init-tables:
+	docker compose exec -T spark-thrift /opt/spark/bin/beeline -u jdbc:hive2://localhost:10000 -n admin -f /sql/10_streaming_tables.sql
