@@ -22,7 +22,7 @@ echo "DataPulse – verify.sh – $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 # ------------------------------------------------------------------ 1. services
 title "1. Services Docker"
 SERVICES="namenode datanode kafka kafdrop postgres spark-master spark-worker spark-thrift cassandra \
-airflow-webserver airflow-scheduler producer streaming grafana caddy"
+airflow-webserver airflow-scheduler producer streaming grafana api console caddy"
 for s in $SERVICES; do
   state=$($DC ps --format '{{.State}}|{{.Health}}' "$s" 2>/dev/null | head -1)
   case "$state" in
