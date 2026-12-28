@@ -1,5 +1,5 @@
 """
-reference.py - Tables de référence historiques (gold.ref_*) jointes au flux.
+reference.py - Tables de référence historiques (g2_gold.ref_*) jointes au flux.
 
 Jointure flux-statique : les références sont de petites tables (265 zones x 168 créneaux
 horaires) calculées en batch par Mouslimatou. Elles sont relues depuis Iceberg au plus

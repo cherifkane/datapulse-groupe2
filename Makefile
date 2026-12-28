@@ -21,4 +21,4 @@ env-recreate:
 
 .PHONY: init-tables
 init-tables:
-	docker compose exec -T spark-thrift /opt/spark/bin/beeline -u jdbc:hive2://localhost:10000 -n admin -f /sql/10_streaming_tables.sql
+	docker compose exec outils spark-submit spark/batch/run_sql.py --file sql/10_streaming_tables.sql

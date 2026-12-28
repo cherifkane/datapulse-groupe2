@@ -29,7 +29,7 @@ log = logging.getLogger("datapulse.gold")
 
 def history_range(spark):
     """Premier jour du premier mois -> dernier jour du dernier mois chargés."""
-    r = spark.table("gold.fait_course").agg(F.min("source_month"), F.max("source_month")).first()
+    r = spark.table("g2_gold.fait_course").agg(F.min("source_month"), F.max("source_month")).first()
     start, last_month = r[0], r[1]
     _, nxt = month_bounds(last_month.isoformat())
     from datetime import timedelta
@@ -47,39 +47,39 @@ def main():
     spark = get_spark(f"silver_to_gold_{month_start}")
 
     if "star" in steps:
-        silver_month = spark.table("silver.yellow_trips").filter(F.col("source_month") == F.lit(month_start))
+        silver_month = spark.table("g2_silver.yellow_trips").filter(F.col("source_month") == F.lit(month_start))
         if silver_month.limit(1).count() == 0:
             raise SystemExit(f"silver vide pour {month_start} : lancer bronze_to_silver.py")
-        dim_zone = build_dim_zone(spark.table("bronze.taxi_zones_raw"))
-        replace_where(spark, dim_zone, "gold.dim_zone")
-        replace_where(spark, build_dim_paiement(spark), "gold.dim_paiement")
+        dim_zone = build_dim_zone(spark.table("g2_bronze.taxi_zones_raw"))
+        replace_where(spark, dim_zone, "g2_gold.dim_zone")
+        replace_where(spark, build_dim_paiement(spark), "g2_gold.dim_paiement")
 
         lo, hi = F.lit(month_start).cast("timestamp"), F.lit(next_month).cast("timestamp")
         fait = build_fait_course(silver_month)
-        replace_where(spark, fait, "gold.fait_course", (F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi))
+        replace_where(spark, fait, "g2_gold.fait_course", (F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi))
 
         start, end = history_range(spark)
         dim_temps = build_dim_temps(spark, start, end)
-        replace_where(spark, dim_temps, "gold.dim_temps")
+        replace_where(spark, dim_temps, "g2_gold.dim_temps")
 
-        orphans = count_orphans(spark.table("gold.fait_course"), spark.table("gold.dim_temps"),
-                                spark.table("gold.dim_zone"), spark.table("gold.dim_paiement"))
+        orphans = count_orphans(spark.table("g2_gold.fait_course"), spark.table("g2_gold.dim_temps"),
+                                spark.table("g2_gold.dim_zone"), spark.table("g2_gold.dim_paiement"))
         log.info("clés orphelines : %s", orphans)
         if any(orphans.values()):
-            raise SystemExit(f"ERREUR : clés orphelines dans gold.fait_course : {orphans}")
+            raise SystemExit(f"ERREUR : clés orphelines dans g2_gold.fait_course : {orphans}")
 
     if steps & {"refs", "aggs"}:
-        fait = spark.table("gold.fait_course")
-        dim_zone = spark.table("gold.dim_zone")
+        fait = spark.table("g2_gold.fait_course")
+        dim_zone = spark.table("g2_gold.dim_zone")
         start, end = history_range(spark)
         ref_hist = build_ref_historique_demande(spark, fait, dim_zone, start, end).persist()
         if "refs" in steps:
-            replace_where(spark, ref_hist, "gold.ref_historique_demande")
-            replace_where(spark, build_ref_duree_mediane_zone(fait), "gold.ref_duree_mediane_zone")
+            replace_where(spark, ref_hist, "g2_gold.ref_historique_demande")
+            replace_where(spark, build_ref_duree_mediane_zone(fait), "g2_gold.ref_duree_mediane_zone")
         if "aggs" in steps:
-            replace_where(spark, build_agg_profil_demande(ref_hist), "gold.agg_profil_demande")
-            replace_where(spark, build_agg_top_zones_mois(fait, dim_zone), "gold.agg_top_zones_mois")
-            replace_where(spark, build_agg_vitesse_zone_heure(fait), "gold.agg_vitesse_zone_heure")
+            replace_where(spark, build_agg_profil_demande(ref_hist), "g2_gold.agg_profil_demande")
+            replace_where(spark, build_agg_top_zones_mois(fait, dim_zone), "g2_gold.agg_top_zones_mois")
+            replace_where(spark, build_agg_vitesse_zone_heure(fait), "g2_gold.agg_vitesse_zone_heure")
         ref_hist.unpersist()
     spark.stop()
 

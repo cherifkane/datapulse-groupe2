@@ -1,9 +1,4 @@
 -- Modèle de restitution DataPulse (v1.1). Idempotent : relançable sans erreur.
-CREATE KEYSPACE IF NOT EXISTS datapulse
-  WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};
-
-USE datapulse;
-
 -- ---------- Temps réel : valeurs courantes, 1 ligne par zone (upsert) ----------
 
 -- Indicateurs 1 et 4 : courses des 60 dernières minutes (temps simulé) + écart à l'historique

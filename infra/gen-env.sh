@@ -35,7 +35,7 @@ fi
 hex()    { openssl rand -hex 32; }
 fernet() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n'; }      # 44 caractères, se termine par « = »
 
-SECRETS=" POSTGRES_PASSWORD AIRFLOW_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD CORRECTEUR_PASSWORD AIRFLOW_SECRET_KEY "
+SECRETS=" CASSANDRA_PASSWORD POSTGRES_PASSWORD AIRFLOW_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD CORRECTEUR_PASSWORD AIRFLOW_SECRET_KEY "
 OVERRIDABLE=" POSTGRES_USER AIRFLOW_ADMIN_USER DOMAIN PUBLIC_URL ACME_EMAIL COOKIE_SECURE REPLAY_SPEED MIN_RATE "
 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
@@ -66,4 +66,4 @@ install -m 600 "$tmp" "$TARGET"
 echo ".env créé (permissions 600). Valeurs visibles (secrets masqués) :"
 sed -E 's/^([A-Z_]+_(PASSWORD|SECRET_KEY|FERNET_KEY))=(.{4}).*/\1=\3…(masqué)/' "$TARGET" | grep -vE '^\s*(#|$)'
 echo
-echo "Pour relire un mot de passe (annexe confidentielle) : grep CORRECTEUR_PASSWORD .env"
+echo "Pour relire un mot de passe (annexe confidentielle) : grep CASSANDRA_PASSWORD .env"

@@ -8,6 +8,9 @@ datasources:
     isDefault: true
     editable: false
     jsonData:
-      keyspace: datapulse
+      keyspace: g2
+      user: g2
       consistency: ONE
       timeout: 10000
+    secureJsonData:
+      password: $CASSANDRA_PASSWORD

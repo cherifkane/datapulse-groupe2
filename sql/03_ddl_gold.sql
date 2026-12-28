@@ -2,7 +2,7 @@
 -- Les noms et colonnes de cette zone sont un CONTRAT avec Gorgui (ref_*) et Mouhamad (agg_*).
 -- Jour de la semaine : ISO, 1 = lundi ... 7 = dimanche. Heures : heure locale de New York.
 
-CREATE TABLE IF NOT EXISTS gold.dim_temps (
+CREATE TABLE IF NOT EXISTS g2_gold.dim_temps (
   id_temps         INT,      -- AAAAMMJJHH
   date             DATE,
   annee            INT,
@@ -15,20 +15,20 @@ CREATE TABLE IF NOT EXISTS gold.dim_temps (
   mois_debut       DATE
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
-CREATE TABLE IF NOT EXISTS gold.dim_zone (
+CREATE TABLE IF NOT EXISTS g2_gold.dim_zone (
   id_zone        INT,
   arrondissement STRING,
   zone           STRING,
   zone_service   STRING
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
-CREATE TABLE IF NOT EXISTS gold.dim_paiement (
+CREATE TABLE IF NOT EXISTS g2_gold.dim_paiement (
   id_paiement INT,
   libelle     STRING
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
 -- Fait : une ligne par course conservée. Partition days(pickup_ts) (voir silver).
-CREATE TABLE IF NOT EXISTS gold.fait_course (
+CREATE TABLE IF NOT EXISTS g2_gold.fait_course (
   trip_key        STRING,
   id_temps_depart INT,
   id_zone_depart  INT,
@@ -51,7 +51,7 @@ TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 -- démonstration d'évolution de schéma (sql/iceberg_demos.sql).
 
 -- Références lues par le streaming (jointure flux-statique), contrat avec Gorgui.
-CREATE TABLE IF NOT EXISTS gold.ref_historique_demande (
+CREATE TABLE IF NOT EXISTS g2_gold.ref_historique_demande (
   zone_id            INT,
   jour_semaine       INT,
   heure              INT,
@@ -61,14 +61,14 @@ CREATE TABLE IF NOT EXISTS gold.ref_historique_demande (
   nb_jours           INT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
-CREATE TABLE IF NOT EXISTS gold.ref_duree_mediane_zone (
+CREATE TABLE IF NOT EXISTS g2_gold.ref_duree_mediane_zone (
   zone_id         INT,
   duree_mediane_s DOUBLE,
   nb_courses      BIGINT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
 -- Indicateurs batch 6, 7, 8 : colonnes alignées sur les clés Cassandra de Mouhamad.
-CREATE TABLE IF NOT EXISTS gold.agg_profil_demande (
+CREATE TABLE IF NOT EXISTS g2_gold.agg_profil_demande (
   zone_id         INT,         -- 0 = ensemble du réseau
   jour_semaine    INT,
   heure           INT,
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS gold.agg_profil_demande (
   nb_jours        INT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
-CREATE TABLE IF NOT EXISTS gold.agg_top_zones_mois (
+CREATE TABLE IF NOT EXISTS g2_gold.agg_top_zones_mois (
   mois           DATE,
   rang           INT,
   zone_id        INT,
@@ -86,10 +86,10 @@ CREATE TABLE IF NOT EXISTS gold.agg_top_zones_mois (
   nb_courses     BIGINT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
 
-CREATE TABLE IF NOT EXISTS gold.agg_vitesse_zone_heure (
+CREATE TABLE IF NOT EXISTS g2_gold.agg_vitesse_zone_heure (
   zone_id             INT,
   heure               INT,
   vitesse_moyenne_mph DOUBLE,
   nb_courses          BIGINT
 ) USING iceberg TBLPROPERTIES ('format-version'='2');
--- gold.indicateurs_temps_reel (agrégats fenêtrés) est créée par Gorgui.
+-- g2_gold.indicateurs_temps_reel (agrégats fenêtrés) est créée par Gorgui.

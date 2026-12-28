@@ -1,34 +1,54 @@
-name: datapulse
+name: datapulse-g2          # nouveau nom = volumes neufs, les anciens ne sont pas touchés
 
-# Configuration commune aux services Spark (image construite depuis infra/spark)
-x-spark-common: &spark-common
-  build: ./infra/spark
-  image: datapulse/spark:3.5.3
+x-repo: &repo ".:/opt/datapulse/groupes/g2:ro"
+
+x-app-env: &app-env
+  GROUPE: g2
+  PYTHONPATH: /opt/datapulse/groupes/g2
+  HADOOP_USER_NAME: g2
+  KAFKA_BOOTSTRAP: kafka:9092
+  KAFKA_TOPIC: g2.events
+  KAFKA_TOPIC_PREFIX: "g2."
+  STREAMING_CHECKPOINT_DIR: hdfs://namenode:8020/datalake/g2/_checkpoints/streaming
+  ICEBERG_CATALOG: lake
+  ICEBERG_NAMESPACE_PREFIX: g2_
+  CASSANDRA_HOST: cassandra
+  CASSANDRA_KEYSPACE: g2
+  CASSANDRA_USERNAME: g2
+  CASSANDRA_PASSWORD: ${CASSANDRA_PASSWORD:?}
+
+x-pg: &pg
+  POSTGRES_USER: ${POSTGRES_USER:?}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+x-spark: &spark
+  build: { context: ., dockerfile: infra/local/spark.Dockerfile }
+  image: datapulse/spark:4.1.1
+  working_dir: /opt/datapulse/groupes/g2
   restart: unless-stopped
 
-x-spark-env: &spark-env
-  POSTGRES_USER: ${POSTGRES_USER}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+x-airflow: &airflow
+  build: { context: ., dockerfile: infra/local/airflow.Dockerfile }
+  image: datapulse/airflow:3.4.0
+  restart: unless-stopped
+  volumes: [*repo, "airflow-logs:/opt/airflow/logs"]
 
 x-airflow-env: &airflow-env
+  <<: *pg
   AIRFLOW__CORE__EXECUTOR: LocalExecutor
   AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
-  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
-  AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+  AIRFLOW__CORE__DAGS_FOLDER: /opt/datapulse/groupes/g2/airflow/dags
   AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
-  AIRFLOW__WEBSERVER__WORKERS: "1"
-  AIRFLOW__WEBSERVER__BASE_URL: ${PUBLIC_URL:-http://localhost:8090}/airflow
-  AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX: "True"
-  AIRFLOW__WEBSERVER__COOKIE_SECURE: ${COOKIE_SECURE:-False}
-  CASSANDRA_HOST: cassandra
-  AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
-  POSTGRES_USER: ${POSTGRES_USER}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?}
+  AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"   # local seulement (port lié à 127.0.0.1)
+  AIRFLOW__API__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?}
+  AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_SECRET_KEY:?}
+  AIRFLOW_CONN_SPARK_DEFAULT: '{"conn_type":"spark","host":"spark://spark-master","port":7077}'
+  AIRFLOW_CONN_G2_CASSANDRA: '{"conn_type":"generic","host":"cassandra","login":"g2","password":"${CASSANDRA_PASSWORD}"}'
+  HADOOP_USER_NAME: g2
 
 services:
-
-  # ---------------- HDFS : 1 NameNode + 1 DataNode, réplication 1 ----------------
   namenode:
     image: apache/hadoop:3.4.1
     user: root
@@ -36,480 +56,228 @@ services:
       - bash
       - -c
       - |
-        if [ ! -d /hadoop/dfs/name/current ]; then
-          echo "Premier démarrage : formatage du NameNode"
-          hdfs namenode -format -nonInteractive
-        fi
+        [ -d /hadoop/dfs/name/current ] || hdfs namenode -format -nonInteractive
         exec hdfs namenode
     env_file: ./infra/hadoop/config.env
-    environment:
-      HDFS_NAMENODE_USER: root
-      HDFS_NAMENODE_OPTS: "-Xmx512m"
+    environment: { HDFS_NAMENODE_USER: root, HDFS_NAMENODE_OPTS: "-Xmx512m" }
     mem_limit: 1g
-    ports:
-      - "127.0.0.1:9870:9870"
-    volumes:
-      - namenode-data:/hadoop/dfs/name
-    healthcheck:
-      test: ["CMD-SHELL", "hdfs dfs -ls / > /dev/null 2>&1"]
-      interval: 30s
-      timeout: 25s
-      retries: 10
-      start_period: 60s
+    ports: ["127.0.0.1:9870:9870"]
+    volumes: ["namenode-data:/hadoop/dfs/name"]
+    healthcheck: { test: ["CMD-SHELL", "hdfs dfs -ls / >/dev/null 2>&1"], interval: 30s, timeout: 25s, retries: 10, start_period: 60s }
     restart: unless-stopped
 
   datanode:
     image: apache/hadoop:3.4.1
     user: root
     hostname: datanode
-    command: [ "hdfs", "datanode" ]
+    command: ["hdfs", "datanode"]
     env_file: ./infra/hadoop/config.env
-    environment:
-      HDFS_DATANODE_USER: root
-      HDFS_DATANODE_OPTS: "-Xmx384m"
+    environment: { HDFS_DATANODE_USER: root, HDFS_DATANODE_OPTS: "-Xmx384m" }
     mem_limit: 768m
-    volumes:
-      - datanode-data:/hadoop/dfs/data
-    depends_on:
-      namenode:
-        condition: service_healthy
+    volumes: ["datanode-data:/hadoop/dfs/data"]
+    depends_on: { namenode: { condition: service_healthy } }
     restart: unless-stopped
 
   hdfs-init:
     image: apache/hadoop:3.4.1
     user: root
     env_file: ./infra/hadoop/config.env
-    depends_on:
-      namenode:
-        condition: service_healthy
-      datanode:
-        condition: service_started
+    depends_on: { namenode: { condition: service_healthy }, datanode: { condition: service_started } }
     command:
       - bash
       - -c
       - |
-        until hdfs dfsadmin -report 2>/dev/null | grep -q "Live datanodes (1)"; do
-          echo "attente du DataNode..."; sleep 3
-        done
-        hdfs dfs -mkdir -p /datalake/bronze /datalake/replay /warehouse /checkpoints
-        hdfs dfs -chmod -R 777 /datalake /warehouse /checkpoints
-        hdfs dfs -ls /
-    restart: "no"
+        until hdfs dfsadmin -report 2>/dev/null | grep -q "Live datanodes (1)"; do sleep 3; done
+        for d in bronze silver gold _checkpoints replay replay_state; do hdfs dfs -mkdir -p /datalake/g2/$$d; done
+        hdfs dfs -mkdir -p /warehouse
+        hdfs dfs -chown -R g2 /datalake/g2
+        hdfs dfs -chmod -R 777 /datalake /warehouse
 
-  # ---------------- Kafka en mode KRaft (sans ZooKeeper), 1 broker ----------------
   kafka:
-    image: apache/kafka:3.9.0
+    image: apache/kafka:4.0.0
     environment:
       CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNAL://:9092,HOST://:9094,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9094
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      KAFKA_NUM_PARTITIONS: 3
       KAFKA_LOG_RETENTION_HOURS: 24
       KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
     mem_limit: 1g
-    ports:
-      - "127.0.0.1:9094:9094"
-    volumes:
-      - kafka-data:/var/lib/kafka/data
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
-      interval: 30s
-      timeout: 20s
-      retries: 10
-      start_period: 30s
+    volumes: ["kafka-data:/var/lib/kafka/data"]
+    healthcheck: { test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"], interval: 30s, timeout: 20s, retries: 10, start_period: 30s }
     restart: unless-stopped
 
   kafka-init:
-    image: apache/kafka:3.9.0
-    depends_on:
-      kafka:
-        condition: service_healthy
-    environment:
-      KAFKA_BOOTSTRAP: kafka:9092
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-trips}
-      KAFKA_PARTITIONS: ${KAFKA_PARTITIONS:-3}
-      KAFKA_RETENTION_MS: ${KAFKA_RETENTION_MS:-86400000}
-    volumes:
-      - ./infra/kafka/create-topics.sh:/scripts/create-topics.sh:ro
+    image: apache/kafka:4.0.0
+    depends_on: { kafka: { condition: service_healthy } }
+    environment: { KAFKA_BOOTSTRAP: "kafka:9092", KAFKA_TOPIC: g2.events, KAFKA_PARTITIONS: 3 }
+    volumes: ["./infra/kafka/create-topics.sh:/scripts/create-topics.sh:ro"]
     command: ["/bin/sh", "/scripts/create-topics.sh"]
-    restart: "no"
 
-  kafdrop:
-    image: obsidiandynamics/kafdrop:4.1.0
-    environment:
-      SERVER_SERVLET_CONTEXTPATH: /kafka
-      KAFKA_BROKERCONNECT: kafka:9092
-      JVM_OPTS: "-Xms64M -Xmx256M"
-    mem_limit: 512m
-    ports:
-      - "127.0.0.1:9000:9000"
-    depends_on:
-      kafka:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # ---------------- PostgreSQL : catalogue Iceberg (et plus tard Airflow) ----------------
   postgres:
     image: postgres:16
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    environment: *pg
     mem_limit: 384m
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d airflow"], interval: 10s, timeout: 5s, retries: 20 }
     restart: unless-stopped
 
-  # ---------------- Spark : 1 master, 1 worker, 1 Thrift Server (accès SQL) ----------------
   spark-master:
-    <<: *spark-common
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
-    environment:
-      SPARK_MASTER_OPTS: "-Dspark.ui.reverseProxy=true -Dspark.ui.reverseProxyUrl=${PUBLIC_URL:-http://localhost:8085}/spark"
-      <<: *spark-env
-      SPARK_DAEMON_MEMORY: 512m
+    <<: *spark
+    command: ["spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    environment: { <<: *pg, SPARK_DAEMON_MEMORY: 512m }
     mem_limit: 768m
-    ports:
-      - "127.0.0.1:8085:8080"
+    ports: ["127.0.0.1:8085:8080"]
 
   spark-worker:
-    <<: *spark-common
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
-    environment:
-      <<: *spark-env
-      SPARK_DAEMON_MEMORY: 512m
-      SPARK_WORKER_MEMORY: 2560m   # thrift 512m + streaming 768m + batch 1g = 2304m d'exécuteurs
-      SPARK_WORKER_CORES: 4
-    mem_limit: 3584m
-    depends_on:
-      - spark-master
+    <<: *spark
+    command: ["spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment: { <<: *pg, SPARK_DAEMON_MEMORY: 512m, SPARK_WORKER_MEMORY: 2g, SPARK_WORKER_CORES: 2, SPARK_WORKER_DIR: /tmp/work, HADOOP_USER_NAME: g2, PYTHONPATH: /opt/datapulse/groupes/g2 }
+    mem_limit: 2816m
+    volumes: [*repo]
+    depends_on: [spark-master]
 
-  spark-thrift:
-    <<: *spark-common
-    command:
-      - /opt/spark/bin/spark-submit
-      - --class
-      - org.apache.spark.sql.hive.thriftserver.HiveThriftServer2
-      - --name
-      - thrift-server
-      - --master
-      - spark://spark-master:7077
-      - --driver-memory
-      - 768m
-      - --conf
-      - spark.cores.max=1
-      - --conf
-      - spark.executor.memory=512m
-      - --conf
-      - spark.driver.host=spark-thrift
-      - --conf
-      - spark.driver.bindAddress=0.0.0.0
-      - spark-internal
-    environment:
-      <<: *spark-env
-    mem_limit: 1300m
-    ports:
-      - "127.0.0.1:10000:10000"
-    volumes:
-      - ./sql:/sql:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
-      namenode:
-        condition: service_healthy
-      spark-master:
-        condition: service_started
-      spark-worker:
-        condition: service_started
-
-  # ---------------- Streaming (Gorgui) : producteur Kafka + job Spark Structured Streaming ----------------
-  # Fichier de rejeu attendu : ./data/replay/yellow_tripdata_2025-07.parquet (dossier data/ ignoré par git).
-  producer:
-    build:
-      context: .
-      dockerfile: ingestion/Dockerfile.producer
-    image: datapulse/producer:latest
-    restart: unless-stopped
-    environment:
-      KAFKA_BOOTSTRAP: kafka:9092
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-trips}
-      REPLAY_SPEED: ${REPLAY_SPEED:-20}
-      MIN_RATE: ${MIN_RATE:-12}
-    volumes:
-      - ./data/replay:/data/replay
-    mem_limit: 1g
-    depends_on:
-      kafka-init:
-        condition: service_completed_successfully
-
-  streaming:
-    <<: *spark-common
-    command: ["/bin/bash", "/opt/streaming/submit_streaming.sh"]
-    environment:
-      <<: *spark-env
-      KAFKA_BOOTSTRAP: kafka:9092
-      KAFKA_TOPIC: ${KAFKA_TOPIC:-trips}
-      CASSANDRA_HOST: cassandra
-    volumes:
-      - ./spark/streaming:/opt/streaming:ro
-    mem_limit: 1300m
-    depends_on:
-      kafka-init:
-        condition: service_completed_successfully
-      cassandra-init:
-        condition: service_completed_successfully
-      hdfs-init:
-        condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      spark-master:
-        condition: service_started
-      spark-worker:
-        condition: service_started
-
-  # ---------------- Cassandra : base de restitution ----------------
   cassandra:
     image: cassandra:4.1
-    environment:
-      CASSANDRA_CLUSTER_NAME: datapulse
-      MAX_HEAP_SIZE: 1G
-      HEAP_NEWSIZE: 256M
-    mem_limit: 1536m
-    ports:
-      - "127.0.0.1:9042:9042"
-    volumes:
-      - cassandra-data:/var/lib/cassandra
-    healthcheck:
-      test: [ "CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' > /dev/null 2>&1" ]
-      interval: 30s
-      timeout: 20s
-      retries: 10
-      start_period: 90s
-    restart: unless-stopped
-
-  cassandra-init:
-    image: cassandra:4.1
-    depends_on:
-      cassandra:
-        condition: service_healthy
-    volumes:
-      - ./serving/cassandra:/cql:ro
-    command: [ "cqlsh", "cassandra", "-f", "/cql/schema.cql" ]
-    restart: "no"
-
-  # ---------------- Airflow (LocalExecutor) : orchestre, et lance spark-submit en mode client ----------------
-  airflow-init:
-    build:
-      context: .
-      dockerfile: infra/airflow/Dockerfile
-    image: datapulse/airflow:2.10.5
-    environment:
-      CORRECTEUR_PASSWORD: ${CORRECTEUR_PASSWORD}
-      <<: *airflow-env
-      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER}
-      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
     command:
       - bash
       - -c
       - |
-        airflow db migrate
-        airflow users create --username "$$AIRFLOW_ADMIN_USER" --password "$$AIRFLOW_ADMIN_PASSWORD" \
-          --firstname Admin --lastname DataPulse --role Admin --email admin@datapulse.local \
-          || echo "utilisateur déjà présent"
-        airflow users create --username correcteur --password "$$CORRECTEUR_PASSWORD" \
-          --firstname Correcteur --lastname DataPulse --role Viewer --email correcteur@datapulse.local \
-          || echo "correcteur déjà présent"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    mem_limit: 768m
-    restart: "no"
-
-  airflow-webserver:
-    image: datapulse/airflow:2.10.5
-    command: [ "airflow", "webserver" ]
-    environment: *airflow-env
-    ports:
-      - "127.0.0.1:8090:8080"
-    volumes:
-      - ./airflow/dags:/opt/airflow/dags
-      - airflow-logs:/opt/airflow/logs
-    depends_on:
-      airflow-init:
-        condition: service_completed_successfully
+        sed -i -e 's/^authenticator:.*/authenticator: PasswordAuthenticator/' \
+               -e 's/^authorizer:.*/authorizer: CassandraAuthorizer/' /etc/cassandra/cassandra.yaml
+        exec docker-entrypoint.sh cassandra -f
+    environment: { MAX_HEAP_SIZE: 512M, HEAP_NEWSIZE: 128M }
     mem_limit: 1g
-    healthcheck:
-      test: [ "CMD-SHELL", "curl -fs http://localhost:8080/airflow/health > /dev/null" ]
-      interval: 30s
-      timeout: 10s
-      retries: 10
-      start_period: 60s
+    volumes: ["cassandra-data:/var/lib/cassandra"]
+    healthcheck: { test: ["CMD-SHELL", "cqlsh -u cassandra -p cassandra -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1"], interval: 30s, timeout: 20s, retries: 15, start_period: 90s }
     restart: unless-stopped
+
+  cassandra-init:
+    image: cassandra:4.1
+    depends_on: { cassandra: { condition: service_healthy } }
+    environment: { CASSANDRA_PASSWORD: "${CASSANDRA_PASSWORD:?}" }
+    command:
+      - bash
+      - -c
+      - |
+        cqlsh cassandra -u cassandra -p cassandra -e "
+        CREATE KEYSPACE IF NOT EXISTS g2 WITH replication = {'class':'SimpleStrategy','replication_factor':1};
+        CREATE ROLE IF NOT EXISTS g2 WITH LOGIN = true AND PASSWORD = '$$CASSANDRA_PASSWORD';
+        GRANT ALL PERMISSIONS ON KEYSPACE g2 TO g2;"
+
+  # ---- les 3 services du groupe, avec les limites mémoire du serveur ----
+  producer:
+    build: { context: ., dockerfile: infra/local/services.Dockerfile, target: producer }
+    working_dir: /opt/datapulse/groupes/g2
+    command: ["python", "-u", "ingestion/producer.py"]
+    environment: { <<: *app-env, REPLAY_SPEED: "${REPLAY_SPEED:-20}" }
+    volumes: [*repo]
+    mem_limit: 192m
+    memswap_limit: 192m
+    depends_on: { kafka-init: { condition: service_completed_successfully }, hdfs-init: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  streaming:
+    <<: *spark
+    command: ["spark-submit", "--master", "local[1]", "--driver-memory", "512m", "spark/streaming/main.py"]
+    environment: { <<: [*app-env, *pg] }
+    volumes: [*repo]
+    mem_limit: 896m
+    memswap_limit: 896m
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      cassandra-init: { condition: service_completed_successfully }
+      hdfs-init: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: infra/local/services.Dockerfile, target: api }
+    working_dir: /opt/datapulse/groupes/g2
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: { <<: *app-env, API_ROOT_PATH: "" }
+    volumes: [*repo]
+    ports: ["127.0.0.1:8000:8000"]
+    mem_limit: 192m
+    memswap_limit: 192m
+    depends_on: { cassandra-init: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  # ---- équivalent du terminal JupyterLab (verify.sh, requêtes SQL) ----
+  outils:
+    <<: *spark
+    command: ["sleep", "infinity"]
+    environment: { <<: [*app-env, *pg], AIRFLOW_URL: "http://airflow-apiserver:8080" }
+    volumes: [*repo]
+    mem_limit: 768m
+
+  airflow-init:
+    <<: *airflow
+    restart: "no"
+    environment: *airflow-env
+    command: ["bash", "-c", "airflow db migrate && airflow pools set spark 2 'jobs Spark et MapReduce'"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  airflow-apiserver:
+    <<: *airflow
+    command: ["airflow", "api-server"]
+    environment: *airflow-env
+    ports: ["127.0.0.1:8090:8080"]
+    mem_limit: 1g
+    depends_on: { airflow-init: { condition: service_completed_successfully } }
 
   airflow-scheduler:
-    image: datapulse/airflow:2.10.5
-    command: [ "airflow", "scheduler" ]
-    environment:
-      <<: *airflow-env
-      HDFS_BACKEND: webhdfs
-      WEBHDFS_URL: http://namenode:9870
-    volumes:
-      - ./serving:/opt/serving:ro
-      - ./airflow/dags:/opt/airflow/dags
-      - ./spark:/opt/jobs:ro
-      - ./sql:/opt/sql:ro
-      - ./ingestion:/opt/ingestion:ro
-      - tlc-data:/opt/data
-      - airflow-logs:/opt/airflow/logs
-    depends_on:
-      airflow-init:
-        condition: service_completed_successfully
-      spark-master:
-        condition: service_started
-      namenode:
-        condition: service_healthy
+    <<: *airflow
+    hostname: airflow-scheduler
+    command: ["airflow", "scheduler"]
+    environment: *airflow-env
     mem_limit: 2g
-    healthcheck:
-      test: [ "CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname $$(hostname)" ]
-      interval: 30s
-      timeout: 20s
-      retries: 10
-      start_period: 60s
-    restart: unless-stopped
+    depends_on: { airflow-init: { condition: service_completed_successfully } }
 
-  # ---------------- Grafana : tableau de bord (plugin Cassandra communautaire) ----------------
+  airflow-dag-processor:
+    <<: *airflow
+    command: ["airflow", "dag-processor"]
+    environment: *airflow-env
+    mem_limit: 768m
+    depends_on: { airflow-init: { condition: service_completed_successfully } }
+
   grafana:
     image: grafana/grafana:11.4.0
-    restart: unless-stopped
     environment:
       GF_INSTALL_PLUGINS: hadesarchitect-cassandra-datasource
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
-      GF_SERVER_ROOT_URL: ${PUBLIC_URL:-http://localhost:3000}/grafana/
-      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
-      GF_SECURITY_COOKIE_SECURE: ${COOKIE_SECURE:-False}
-      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 5s
-      GF_ANALYTICS_REPORTING_ENABLED: "false"
-      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      CASSANDRA_PASSWORD: ${CASSANDRA_PASSWORD:?}
+    ports: ["127.0.0.1:3000:3000"]
     mem_limit: 512m
-    ports:
-      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./dashboard:/var/lib/grafana/dashboards:ro
-    depends_on:
-      cassandra-init:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/grafana/api/health | grep -q ok"]
-      interval: 30s
-      timeout: 10s
-      retries: 10
-      start_period: 60s
-
-  grafana-init:
-    image: curlimages/curl:8.11.1
-    entrypoint: ["/bin/sh", "/init.sh"]
-    environment:
-      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-      CORRECTEUR_PASSWORD: ${CORRECTEUR_PASSWORD}
-    volumes:
-      - ./infra/grafana/create-viewer.sh:/init.sh:ro
-    depends_on:
-      - grafana
-    restart: "no"
-
-  # ---------------- API REST (bonus) : 3 indicateurs + /health ----------------
-  api:
-    build: ./api
-    image: datapulse/api:1.0
+    depends_on: { cassandra-init: { condition: service_completed_successfully } }
     restart: unless-stopped
-    environment:
-      CASSANDRA_HOST: cassandra
-      API_ROOT_PATH: /api
-    mem_limit: 192m
-    ports:
-      - "127.0.0.1:8000:8000"
-    depends_on:
-      cassandra-init:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request as u; u.urlopen('http://localhost:8000/health')\""]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 20s
 
-  # ---------------- Console : navigation + opérations en un clic (accès via Caddy uniquement) ----------------
-  console:
-    build: ./infra/console
-    image: datapulse/console:1.0
-    restart: unless-stopped
-    environment:
-      COMPOSE_PROJECT_NAME: datapulse
-      REPO_DIR: /repo
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock   # accès Docker : réservé au compte admin, actions en liste blanche
-      - .:/repo:ro
-    mem_limit: 192m
-
-  # ---------------- Caddy : SEUL service qui publie des ports (80/443) ----------------
-  caddy:
-    image: caddy:2.8
-    restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-      ACME_EMAIL: ${ACME_EMAIL:-admin@example.org}
-      CORRECTEUR_PASSWORD: ${CORRECTEUR_PASSWORD}
-      ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
-    command:
-      - sh
-      - -c
-      - |
-        export CORRECTEUR_HASH=$$(caddy hash-password --plaintext "$$CORRECTEUR_PASSWORD")
-        export ADMIN_HASH=$$(caddy hash-password --plaintext "$$ADMIN_PASSWORD")
-        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
-    mem_limit: 128m
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./infra/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - grafana
-      - airflow-webserver
-      - api
-      - console
+  kafdrop:
+    image: obsidiandynamics/kafdrop:4.1.0
+    environment: { KAFKA_BROKERCONNECT: "kafka:9092", JVM_OPTS: "-Xms64M -Xmx256M" }
+    mem_limit: 512m
+    ports: ["127.0.0.1:9000:9000"]
+    depends_on: { kafka: { condition: service_healthy } }
 
 volumes:
-  caddy-config:
-  caddy-data:
-  grafana-data:
   namenode-data:
   datanode-data:
   kafka-data:
   postgres-data:
   cassandra-data:
   airflow-logs:
-  tlc-data:
+  grafana-data:

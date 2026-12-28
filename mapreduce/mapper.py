@@ -4,7 +4,7 @@
 Indicateur : nombre de courses par créneau (jour de semaine ISO x heure),
 c'est-à-dire la base de l'indicateur 6 (profil de demande, carte de chaleur).
 
-Entrée (stdin) : CSV SANS en-tête exporté de silver.yellow_trips
+Entrée (stdin) : CSV SANS en-tête exporté de g2_silver.yellow_trips
     pu_location_id,pickup_ts,duree_s,distance_mi
     ex. 161,2025-03-05 08:10:00,900,2.5
 Sortie : `<jour_iso>-<heure>\t1`   ex. `3-08\t1`  (mercredi, 08 h)

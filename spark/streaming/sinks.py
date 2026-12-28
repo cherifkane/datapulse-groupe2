@@ -13,6 +13,7 @@ le conteneur redémarre et reprend au checkpoint plutôt que de perdre des donn�
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import Callable
 
@@ -45,7 +46,7 @@ def _ts_literal(ts) -> str:
 # SQL (séparé de l'exécution pour pouvoir être relu et testé comme du texte)
 # --------------------------------------------------------------------------- #
 def merge_indicators_sql(target: str, source_view: str, t_min: str, t_max: str) -> str:
-    """MERGE de gold.indicateurs_temps_reel. Les bornes sur fin_fenetre permettent à Iceberg
+    """MERGE de g2_gold.indicateurs_temps_reel. Les bornes sur fin_fenetre permettent à Iceberg
     d'élaguer les partitions (days(fin_fenetre)) au lieu de lire toute la table. zone_id est
     NULL pour l'indicateur réseau : d'où l'égalité « null-safe » <=>."""
     return f"""
@@ -142,10 +143,26 @@ def to_cassandra_heartbeat(network: DataFrame) -> DataFrame:
                            F.col("rows_written").cast("long")))
 
 
+_cassandra = {}
+
+
 def _cassandra_append(df: DataFrame, table: str) -> None:
-    # En Cassandra, INSERT = upsert sur la clé primaire : rejouer un lot est sans danger.
-    (df.write.format("org.apache.spark.sql.cassandra")
-       .options(keyspace=C.CASSANDRA_KEYSPACE, table=table).mode("append").save())
+    # INSERT = upsert sur la clé primaire : rejouer un lot est sans danger. Quelques centaines
+    # de lignes au plus par micro-lot, le collect() reste petit.
+    rows = [tuple(r) for r in df.collect()]
+    if not rows:
+        return
+    from cassandra.concurrent import execute_concurrent_with_args
+    from serving.cassandra_client import connect
+
+    if "session" not in _cassandra:
+        _cassandra["cluster"], _cassandra["session"] = connect()
+    session = _cassandra["session"]
+    cols = df.columns
+    if table not in _cassandra:
+        _cassandra[table] = session.prepare(
+            f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})")
+    execute_concurrent_with_args(session, _cassandra[table], rows, concurrency=16, raise_on_first_error=True)
 
 
 def write_cassandra(rows: DataFrame, batch_id: int) -> None:
@@ -170,10 +187,10 @@ def write_cassandra(rows: DataFrame, batch_id: int) -> None:
 # --------------------------------------------------------------------------- #
 # Puits des indicateurs : gold (Iceberg) + Cassandra
 # --------------------------------------------------------------------------- #
-def write_indicators(rows: DataFrame, batch_id: int) -> None:
+def _write_indicators(rows: DataFrame, batch_id: int) -> None:
     """Écrit un micro-lot d'indicateurs (schéma INDICATOR_COLUMNS) dans gold et Cassandra."""
     spark = rows.sparkSession
-    rows = rows.withColumn("maj_ts", F.current_timestamp()).persist()
+    rows = rows.withColumn("maj_ts", F.current_timestamp()).localCheckpoint()
     try:
         bounds = rows.agg(F.min("fin_fenetre"), F.max("fin_fenetre")).first()
         if bounds is None or bounds[0] is None:
@@ -227,3 +244,14 @@ def write_silver(classified: DataFrame, batch_id: int) -> None:
         LOG.info("lot %d : %d événements valides, rejets par motif : %s", batch_id, n_valid, counts or "aucun")
     finally:
         classified.unpersist()
+
+
+# Trois requêtes (1+4, 2, 3+5) écrivent dans la même table : Iceberg refuse les commits simultanés.
+_VERROU_GOLD = threading.Lock()
+
+
+def write_indicators(rows: DataFrame, batch_id: int) -> None:
+    """Une écriture à la fois, sur la dernière version de la table."""
+    with _VERROU_GOLD:
+        rows.sparkSession.sql(f"REFRESH TABLE {C.T_GOLD_INDICATEURS}")
+        _write_indicators(rows, batch_id)

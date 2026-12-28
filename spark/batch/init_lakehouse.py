@@ -38,7 +38,7 @@ def main():
             for st in statements(fh.read()):
                 spark.sql(st)
         print("OK", f)
-    for ns in ("bronze", "silver", "gold"):
+    for ns in ("g2_bronze", "g2_silver", "g2_gold"):
         print(ns, [r.tableName for r in spark.sql(f"SHOW TABLES IN {ns}").collect()])
     spark.stop()
 

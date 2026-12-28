@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-make_fake_refs.py - Crée de FAUSSES tables gold.ref_* pour essayer les indicateurs 4 et 5
+make_fake_refs.py - Crée de FAUSSES tables g2_gold.ref_* pour essayer les indicateurs 4 et 5
 avant la livraison des vraies par Mouslimatou (J5). À ne jamais utiliser pour le rapport.
 
     spark-submit make_fake_refs.py            # écrit dans le catalogue ICEBERG_CATALOG

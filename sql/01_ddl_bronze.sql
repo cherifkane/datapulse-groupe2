@@ -1,8 +1,8 @@
 -- BRONZE : données telles que reçues (seuls noms de colonnes et types sont unifiés).
 -- Partitionnement : une partition par mois chargé (_ingest_date = 1er jour du mois,
 -- décision D1). Recharger un mois remplace exactement une partition -> idempotent.
--- bronze.trip_events_raw (flux Kafka) est créée par Gorgui.
-CREATE TABLE IF NOT EXISTS bronze.yellow_trips_raw (
+-- g2_bronze.trip_events_raw (flux Kafka) est créée par Gorgui.
+CREATE TABLE IF NOT EXISTS g2_bronze.yellow_trips_raw (
   vendorid              INT,
   tpep_pickup_datetime  TIMESTAMP,
   tpep_dropoff_datetime TIMESTAMP,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS bronze.yellow_trips_raw (
 PARTITIONED BY (_ingest_date)
 TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 
-CREATE TABLE IF NOT EXISTS bronze.taxi_zones_raw (
+CREATE TABLE IF NOT EXISTS g2_bronze.taxi_zones_raw (
   location_id  INT,
   borough      STRING,
   zone         STRING,

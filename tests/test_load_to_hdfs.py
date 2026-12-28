@@ -50,12 +50,12 @@ def test_deux_executions_donnent_les_memes_fichiers(raw):
     first = dict(fs.files)
     h.replace_partition(fs, "yellow_trips", "2025-03-01", [f])
     assert fs.files == first
-    assert list(first) == ["/datalake/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet"]
+    assert list(first) == ["/datalake/g2/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet"]
 
 
 def test_le_remplacement_supprime_les_fichiers_obsoletes(raw):
     fs = FakeHdfs()
-    fs.files["/datalake/bronze/yellow_trips/date=2025-03-01/ancien.parquet"] = b"vieux"
+    fs.files["/datalake/g2/bronze/yellow_trips/date=2025-03-01/ancien.parquet"] = b"vieux"
     h.replace_partition(fs, "yellow_trips", "2025-03-01", [raw / "yellow_tripdata_2025-03.parquet"])
     assert not any("ancien" in k for k in fs.files)
     assert not any("_tmp" in k for k in fs.files)
@@ -65,10 +65,10 @@ def test_taille_incorrecte_est_detectee_et_la_partition_reste_intacte(raw):
     class Tronque(FakeHdfs):
         def put(self, local, dest): self.files[dest] = b"x"  # fichier tronqué
     fs = Tronque()
-    fs.files["/datalake/bronze/yellow_trips/date=2025-03-01/bon.parquet"] = b"ok"
+    fs.files["/datalake/g2/bronze/yellow_trips/date=2025-03-01/bon.parquet"] = b"ok"
     with pytest.raises(RuntimeError):
         h.replace_partition(fs, "yellow_trips", "2025-03-01", [raw / "yellow_tripdata_2025-03.parquet"])
-    assert "/datalake/bronze/yellow_trips/date=2025-03-01/bon.parquet" in fs.files
+    assert "/datalake/g2/bronze/yellow_trips/date=2025-03-01/bon.parquet" in fs.files
     assert not any("_tmp" in k for k in fs.files)
 
 
@@ -145,6 +145,6 @@ def test_moteur_webhdfs_idempotent(raw):
         first = dict(FakeWebHdfs.store)
         h.replace_partition(be, "yellow_trips", "2025-03-01", [f])
         assert FakeWebHdfs.store == first
-        assert list(first) == ["/datalake/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet"]
+        assert list(first) == ["/datalake/g2/bronze/yellow_trips/date=2025-03-01/yellow_tripdata_2025-03.parquet"]
     finally:
         srv.shutdown()
