@@ -3,8 +3,8 @@ pipeline.py - Assemble les requêtes de streaming (Spark Structured Streaming).
 
 Cinq requêtes indépendantes lisent le même topic Kafka, chacune avec son checkpoint :
 
-    bronze_archive  Kafka brut        -> bronze.trip_events_raw        (puits Iceberg)
-    silver_events   Kafka -> nettoyé  -> silver.trip_events (+ quarantaine)
+    bronze_archive  Kafka brut        -> g2_bronze.trip_events_raw        (puits Iceberg)
+    silver_events   Kafka -> nettoyé  -> g2_silver.trip_events (+ quarantaine)
     ind1_ind4       fenêtre 60 min    -> indicateurs 1 et 4
     ind2            fenêtre 5 min     -> indicateur 2
     ind3_ind5       fenêtre 15 min    -> indicateurs 3 et 5
@@ -84,20 +84,23 @@ def ind3_batch(ref: ReferenceCache, emit: Emit):
 # Démarrage des requêtes
 # --------------------------------------------------------------------------- #
 def start_indicators(raw: DataFrame, ref: ReferenceCache, emit: Emit, checkpoint_base: str,
-                     trigger: dict, watermark: str = C.WATERMARK) -> list:
+                     trigger: dict, watermark: str = C.WATERMARK, only=None) -> list:
     """Démarre les requêtes des indicateurs 1 à 5 à partir du flux brut ``raw``."""
     events = S.watermarked_unique(S.valid_events(S.parse_events(raw)), watermark)
 
     def go(name: str, agg: DataFrame, fn):
+        if only and name != only:
+            return None
         return (agg.writeStream.queryName(name).outputMode("update")
                    .foreachBatch(fn).trigger(**trigger)
                    .option("checkpointLocation", f"{checkpoint_base}/{name}").start())
 
-    return [
+    requetes = [
         go("ind1_ind4", S.ind1_pickups_per_zone(events), ind1_batch(ref, emit)),
         go("ind2", S.ind2_network_per_minute(events), ind2_batch(emit)),
         go("ind3_ind5", S.ind3_duration_per_zone(events), ind3_batch(ref, emit)),
     ]
+    return [q for q in requetes if q is not None]
 
 
 def start_silver(raw: DataFrame, checkpoint_base: str, trigger: dict,

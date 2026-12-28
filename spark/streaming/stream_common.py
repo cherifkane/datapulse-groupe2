@@ -38,7 +38,7 @@ EVENT_SCHEMA = T.StructType([
 EVENT_COLUMNS = ["trip_id", "event_type", "event_time", "pu_location_id", "do_location_id",
                  "duration_s", "distance_mi", "total_amount", "ingest_ts", "replay_loop"]
 
-# Colonnes de la table de sortie gold.indicateurs_temps_reel
+# Colonnes de la table de sortie g2_gold.indicateurs_temps_reel
 INDICATOR_COLUMNS = ["indicateur", "zone_id", "debut_fenetre", "fin_fenetre", "valeur",
                      "valeur_reference", "ecart_pct", "nb_courses", "ingest_ts_max"]
 
@@ -206,7 +206,7 @@ def add_duration_reference(windows: DataFrame, ref: DataFrame, min_courses: int 
 # --------------------------------------------------------------------------- #
 def as_indicator_rows(df: DataFrame, code: str, valeur: str, *, zone: bool = True,
                       reference: bool = False) -> DataFrame:
-    """Ramène n'importe quel indicateur au schéma de gold.indicateurs_temps_reel."""
+    """Ramène n'importe quel indicateur au schéma de g2_gold.indicateurs_temps_reel."""
     return df.select(
         F.lit(code).alias("indicateur"),
         (F.col("zone_id").cast("int") if zone else F.lit(None).cast("int")).alias("zone_id"),

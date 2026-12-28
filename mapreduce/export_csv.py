@@ -1,4 +1,4 @@
-"""Exporte silver.yellow_trips en CSV (sans en-tête) vers HDFS.
+"""Exporte g2_silver.yellow_trips en CSV (sans en-tête) vers HDFS.
 
 Hadoop Streaming ne lit pas Parquet/Iceberg : MapReduce et Spark lisent donc
 le MÊME CSV, pour que la comparaison soit équitable.
@@ -18,7 +18,7 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     spark = get_spark("export_csv_mapreduce")
-    df = spark.table("silver.yellow_trips").select(
+    df = spark.table("g2_silver.yellow_trips").select(
         "pu_location_id",
         F.date_format("pickup_ts", "yyyy-MM-dd HH:mm:ss").alias("pickup_ts"),
         F.col("duration_s").alias("duree_s"),

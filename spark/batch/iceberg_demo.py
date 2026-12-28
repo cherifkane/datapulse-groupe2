@@ -1,4 +1,4 @@
-"""Démonstration scriptée des fonctions Iceberg sur gold.fait_course (L3-2).
+"""Démonstration scriptée des fonctions Iceberg sur g2_gold.fait_course (L3-2).
 
     spark-submit spark/batch/iceberg_demo.py
 
@@ -16,7 +16,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from session import get_spark  # noqa: E402
 
-T = "gold.fait_course"
+T = "g2_gold.fait_course"
 
 
 def stamp(msg):

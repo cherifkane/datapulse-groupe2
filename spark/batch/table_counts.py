@@ -18,7 +18,7 @@ def main():
     a = ap.parse_args()
     spark = get_spark("table_counts")
     out = {}
-    for ns in ("bronze", "silver", "gold"):
+    for ns in ("g2_bronze", "g2_silver", "g2_gold"):
         out[ns] = {}
         for t in [r.tableName for r in spark.sql(f"SHOW TABLES IN {ns}").collect()]:
             out[ns][t] = spark.table(f"{ns}.{t}").count()

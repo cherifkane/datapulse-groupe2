@@ -20,7 +20,7 @@ CATALOG = _env("ICEBERG_CATALOG", "lake")   # défini par infra/spark (spark.sql
 
 
 def table(zone: str, name: str) -> str:
-    return f"{CATALOG}.{zone}.{name}"
+    return f"{CATALOG}.{_env('ICEBERG_NAMESPACE_PREFIX', 'g2_')}{zone}.{name}"
 
 
 T_BRONZE_EVENTS = table("bronze", "trip_events_raw")             # écrite par Gorgui (contrat 3.2)
@@ -45,7 +45,7 @@ REF_DUREE_COLS = {
 }
 
 # --- Cassandra (Mouhamad, contrat 3.4) ---------------------------------------------
-CASSANDRA_KEYSPACE = _env("CASSANDRA_KEYSPACE", "datapulse")
+CASSANDRA_KEYSPACE = _env("CASSANDRA_KEYSPACE", "g2")
 # Schéma v1.1 (serving/cassandra/schema.cql) : valeurs COURANTES, une ligne par zone (upsert).
 CASSANDRA_TABLE_DEMANDE = _env("CASSANDRA_TABLE_DEMANDE", "demand_zone_current")      # indicateurs 1 + 4
 CASSANDRA_TABLE_DUREE = _env("CASSANDRA_TABLE_DUREE", "duration_zone_current")        # indicateurs 3 + 5
@@ -80,13 +80,13 @@ MAX_DISTANCE_MI = _env("MAX_DISTANCE_MI", 100.0, float)
 
 # --- Exécution ---------------------------------------------------------------------
 KAFKA_BOOTSTRAP = _env("KAFKA_BOOTSTRAP", _env("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092"))   # KAFKA_BOOTSTRAP = nom du .env commun
-KAFKA_TOPIC = _env("KAFKA_TOPIC", "trips")
-CHECKPOINT_BASE = _env("CHECKPOINT_BASE", "hdfs://namenode:8020/checkpoints/streaming")
+KAFKA_TOPIC = _env("KAFKA_TOPIC", _env("KAFKA_TOPIC_PREFIX", "g2.") + "events")
+CHECKPOINT_BASE = _env("STREAMING_CHECKPOINT_DIR", _env("CHECKPOINT_DIR", "hdfs://namenode:8020/datalake/g2/_checkpoints") + "/streaming")
 TRIGGER_SECONDS = _env("TRIGGER_SECONDS", 30, int)             # indicateurs -> Cassandra (<= 60 s)
-STORAGE_TRIGGER_SECONDS = _env("STORAGE_TRIGGER_SECONDS", 60, int)  # bronze / silver (moins de petits fichiers)
-MAX_OFFSETS_PER_TRIGGER = _env("MAX_OFFSETS_PER_TRIGGER", 100000, int)
+STORAGE_TRIGGER_SECONDS = _env("STORAGE_TRIGGER_SECONDS", 120, int)  # bronze / silver (moins de petits fichiers)
+MAX_OFFSETS_PER_TRIGGER = _env("MAX_OFFSETS_PER_TRIGGER", 5000, int)
 STARTING_OFFSETS = _env("STARTING_OFFSETS", "earliest")
-SHUFFLE_PARTITIONS = _env("SHUFFLE_PARTITIONS", 6, int)        # défaut Spark = 200 : inutile ici, et figé par le checkpoint
+SHUFFLE_PARTITIONS = _env("SHUFFLE_PARTITIONS", 2, int)        # défaut Spark = 200 : inutile ici, et figé par le checkpoint
 REF_RELOAD_SECONDS = _env("REF_RELOAD_SECONDS", 3600, int)     # rechargement des tables de référence
 CASSANDRA_ENABLED = _env("CASSANDRA_ENABLED", "1") in ("1", "true", "True")
 CASSANDRA_HOST = _env("CASSANDRA_HOST", "cassandra")

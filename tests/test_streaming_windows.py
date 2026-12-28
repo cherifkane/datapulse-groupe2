@@ -110,7 +110,7 @@ def test_indicators_1_to_5_on_a_stream(spark_streaming, tmp_path):
 
 
 def test_indicators_without_reference_are_still_published(spark_streaming, tmp_path):
-    """Tables gold.ref_* pas encore livrées : indicateurs 1-3 publiés, écarts vides, le job ne tombe pas."""
+    """Tables g2_gold.ref_* pas encore livrées : indicateurs 1-3 publiés, écarts vides, le job ne tombe pas."""
     p = Pipeline(spark_streaming, tmp_path)
     p.add([pick("a", 10, "10:02"), drop("a", 10, "10:20", 600)])
     p.run()

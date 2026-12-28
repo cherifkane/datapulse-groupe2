@@ -31,7 +31,7 @@ from pathlib import Path
 
 BATCH_MONTHS = [f"2025-{m:02d}" for m in range(1, 7)]
 REPLAY_MONTH = "2025-07"
-ROOT = "/datalake/bronze"
+ROOT = "/datalake/g2/bronze"
 # La table des zones est un référentiel unique : une seule partition, réécrite à l'identique
 # à chaque exécution (sinon chaque jour créerait une nouvelle copie).
 ZONES_DATE = "2025-01-01"

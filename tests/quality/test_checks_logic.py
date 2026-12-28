@@ -20,8 +20,8 @@ def test_les_trois_familles_exigees_par_le_sujet_sont_couvertes():
 def test_les_requetes_ciblent_le_bon_mois_et_les_bonnes_tables():
     sqls = [x.sql for x in c.build_checks("2025-03-17")]
     assert all("2025-03-01" in s for s in sqls)
-    assert any("silver.yellow_trips" in s for s in sqls)
-    assert any("gold.fait_course" in s for s in sqls)
+    assert any("g2_silver.yellow_trips" in s for s in sqls)
+    assert any("g2_gold.fait_course" in s for s in sqls)
     assert all(" AS n" in s for s in sqls)
 
 

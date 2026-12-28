@@ -2,7 +2,7 @@
 
     spark-submit serving/load_batch.py [--date 2025-03-01] [--dry-run]
 
-Lit les trois tables gold.agg_* (petites : 168 + 60 + ~6 400 lignes) avec Spark, puis écrit dans
+Lit les trois tables g2_gold.agg_* (petites : 168 + 60 + ~6 400 lignes) avec Spark, puis écrit dans
 Cassandra avec le pilote Python (INSERT = upsert sur la clé primaire). Choix du pilote plutôt que du
 connecteur Spark-Cassandra : volumes minuscules, aucune dépendance Maven à télécharger depuis Airflow.
 
@@ -22,18 +22,18 @@ from typing import Callable, Iterable, Sequence
 
 HOST = os.getenv("CASSANDRA_HOST", "cassandra")
 PORT = int(os.getenv("CASSANDRA_PORT", "9042"))
-KEYSPACE = os.getenv("CASSANDRA_KEYSPACE", "datapulse")
-NETWORK_ZONE = 0      # zone_id = 0 : ensemble du réseau dans gold.agg_profil_demande
+KEYSPACE = os.getenv("CASSANDRA_KEYSPACE", "g2")
+NETWORK_ZONE = 0      # zone_id = 0 : ensemble du réseau dans g2_gold.agg_profil_demande
 HEARTBEAT_JOB = "load_batch"
 
 log = logging.getLogger("datapulse.load_batch")
 
 # --- Requêtes Spark (gold) ---------------------------------------------------------------------
-SQL_HEATMAP = (f"SELECT jour_semaine, heure, moyenne_courses FROM gold.agg_profil_demande "
+SQL_HEATMAP = (f"SELECT jour_semaine, heure, moyenne_courses FROM g2_gold.agg_profil_demande "
                f"WHERE zone_id = {NETWORK_ZONE}")
 SQL_TOP = ("SELECT date_format(mois, 'yyyy-MM') AS mois, rang, zone_id, zone, nb_courses "
-           "FROM gold.agg_top_zones_mois")
-SQL_SPEED = "SELECT zone_id, heure, vitesse_moyenne_mph FROM gold.agg_vitesse_zone_heure"
+           "FROM g2_gold.agg_top_zones_mois")
+SQL_SPEED = "SELECT zone_id, heure, vitesse_moyenne_mph FROM g2_gold.agg_vitesse_zone_heure"
 
 # --- Requêtes CQL (voir serving/cassandra/schema.cql) ---------------------------------------------
 CQL_HEATMAP = "INSERT INTO demand_heatmap (dow, hour, avg_trips, loaded_at) VALUES (?, ?, ?, ?)"
@@ -80,7 +80,7 @@ def write_plan(session, plan, executor: Callable | None = None) -> dict[str, int
     written = {}
     for name, cql, params in plan:
         if not params:
-            raise RuntimeError(f"{name} : aucune ligne à charger (gold.agg_* vide ? jobs Spark non exécutés ?)")
+            raise RuntimeError(f"{name} : aucune ligne à charger (g2_gold.agg_* vide ? jobs Spark non exécutés ?)")
         prepared = session.prepare(cql)
         results = executor(session, prepared, params, concurrency=32, raise_on_first_error=True)
         failed = [r for r in results if not r[0]]
@@ -96,9 +96,11 @@ def write_heartbeat(session, rows_written: int, now: datetime) -> None:
 
 
 def connect():
-    from cassandra.cluster import Cluster  # noqa: PLC0415
-    cluster = Cluster([HOST], port=PORT, connect_timeout=15)
-    return cluster, cluster.connect(KEYSPACE)
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from serving.cassandra_client import connect as cassandra_connect, ensure_schema  # noqa: PLC0415
+    cluster, session = cassandra_connect()
+    ensure_schema(session)
+    return cluster, session
 
 
 def _spark_session():

@@ -1,4 +1,6 @@
-pyspark==3.5.3
+pyspark==4.1.1
+requests>=2.31
+cassandra-driver>=3.29
 pytest>=8.0
 pyarrow>=15.0
 numpy>=1.26

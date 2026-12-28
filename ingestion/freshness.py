@@ -61,15 +61,14 @@ def evaluate(job_name: str, row: dict | None, max_age_minutes: float, now: datet
 def fetch_heartbeat(job_name: str, host: str | None = None, port: int | None = None,
                     keyspace: str | None = None) -> dict | None:
     """Lit la ligne du job dans Cassandra (import tardif : le pilote n'est requis qu'ici)."""
-    from cassandra.cluster import Cluster  # noqa: PLC0415
-
     host = host or os.getenv("CASSANDRA_HOST", "cassandra")
     port = port or int(os.getenv("CASSANDRA_PORT", "9042"))
-    keyspace = keyspace or os.getenv("CASSANDRA_KEYSPACE", "datapulse")
+    keyspace = keyspace or os.getenv("CASSANDRA_KEYSPACE", "g2")
     cluster = None
     try:
-        cluster = Cluster([host], port=port, connect_timeout=10)
-        session = cluster.connect(keyspace)
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from serving.cassandra_client import connect  # noqa: PLC0415
+        cluster, session = connect(host, keyspace, port=port)
         row = session.execute(
             "SELECT job_name, written_at, last_window_end, rows_written FROM pipeline_heartbeat "
             "WHERE job_name = %s", (job_name,)).one()

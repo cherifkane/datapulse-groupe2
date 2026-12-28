@@ -3,7 +3,7 @@
     spark-submit spark/quality/checks.py --date 2025-03-01 [--max-age-hours 24] [--json out.json]
 
 Pour le mois qui contient --date, vérifie les tables silver et gold :
-  - unicité des clés (silver.yellow_trips, gold.fait_course)
+  - unicité des clés (g2_silver.yellow_trips, g2_gold.fait_course)
   - absence de valeurs nulles sur les colonnes obligatoires
   - intégrité référentielle du schéma en étoile (zones de la dimension)
   - fraîcheur : le mois est présent et les tables ont été écrites récemment
@@ -24,8 +24,8 @@ import sys
 from dataclasses import asdict, dataclass
 from typing import Callable
 
-SILVER = "silver.yellow_trips"
-GOLD_FACT = "gold.fait_course"
+SILVER = "g2_silver.yellow_trips"
+GOLD_FACT = "g2_gold.fait_course"
 SILVER_REQUIRED = ["trip_key", "pickup_ts", "dropoff_ts", "duration_s", "pu_location_id",
                    "do_location_id", "total_amount"]
 GOLD_REQUIRED = ["trip_key", "id_temps_depart", "id_zone_depart", "id_zone_arrivee", "id_paiement",
@@ -77,8 +77,8 @@ def build_checks(date_str: str, max_age_hours: int = 24) -> list[Check]:
     def zone_exists(col: str, label: str) -> Check:
         return Check(
             f"integrite_zone_{label}", "intégrité",
-            f"chaque {col} de {GOLD_FACT} existe dans gold.dim_zone (mois {m})",
-            f"SELECT COUNT(*) AS n FROM {GOLD_FACT} f LEFT JOIN gold.dim_zone z ON f.{col} = z.id_zone "
+            f"chaque {col} de {GOLD_FACT} existe dans g2_gold.dim_zone (mois {m})",
+            f"SELECT COUNT(*) AS n FROM {GOLD_FACT} f LEFT JOIN g2_gold.dim_zone z ON f.{col} = z.id_zone "
             f"WHERE f.{where} AND z.id_zone IS NULL")
 
     def fresh(table: str) -> Check:

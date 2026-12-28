@@ -4,8 +4,8 @@
 -- de la granularité (mois, heure) reste possible sans réécrire les données.
 -- Ordre de grandeur : ~3,3 M courses/mois -> ~110 000 lignes/jour, donc des fichiers
 -- de taille raisonnable ; un partitionnement à l'heure produirait trop de petits fichiers.
--- silver.trip_events (flux) est créée par Gorgui.
-CREATE TABLE IF NOT EXISTS silver.yellow_trips (
+-- g2_silver.trip_events (flux) est créée par Gorgui.
+CREATE TABLE IF NOT EXISTS g2_silver.yellow_trips (
   trip_key              STRING,
   vendor_id             INT,
   pickup_ts             TIMESTAMP,
@@ -37,7 +37,7 @@ TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 
 -- Courses rejetées : mêmes colonnes que silver + motif. Partition = mois du fichier
 -- (la date de prise en charge peut elle-même être invalide ou absente).
-CREATE TABLE IF NOT EXISTS silver.trip_quarantine (
+CREATE TABLE IF NOT EXISTS g2_silver.trip_quarantine (
   trip_key              STRING,
   vendor_id             INT,
   pickup_ts             TIMESTAMP,
@@ -69,7 +69,7 @@ PARTITIONED BY (source_month)
 TBLPROPERTIES ('format-version'='2');
 
 -- % de lignes conservées après chaque règle (données du graphique du rapport).
-CREATE TABLE IF NOT EXISTS silver.regles_rapport (
+CREATE TABLE IF NOT EXISTS g2_silver.regles_rapport (
   ordre           INT,
   motif_rejet     STRING,
   rejetes         BIGINT,

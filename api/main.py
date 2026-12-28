@@ -20,11 +20,11 @@ from fastapi.responses import JSONResponse
 
 HOST = os.getenv("CASSANDRA_HOST", "cassandra")
 PORT = int(os.getenv("CASSANDRA_PORT", "9042"))
-KEYSPACE = os.getenv("CASSANDRA_KEYSPACE", "datapulse")
+KEYSPACE = os.getenv("CASSANDRA_KEYSPACE", "g2")
 STREAM_JOB = "streaming_indicators"
 MAX_AGE_S = int(os.getenv("HEALTH_MAX_AGE_S", "300"))
 
-app = FastAPI(title="DataPulse API", version="1.0", root_path=os.getenv("API_ROOT_PATH", ""),
+app = FastAPI(title="DataPulse API", version="1.0", root_path=os.getenv("API_ROOT_PATH", f"/{os.getenv('GROUPE', 'g2')}/api"),
               description="Indicateurs NYC Yellow Taxi (T1) servis depuis Cassandra.")
 
 _lock = threading.Lock()
@@ -35,9 +35,8 @@ def get_session():
     """Session Cassandra paresseuse, partagée ; une panne n'empêche pas l'API de démarrer."""
     with _lock:
         if _state["session"] is None:
-            from cassandra.cluster import Cluster  # noqa: PLC0415
-            _state["cluster"] = Cluster([HOST], port=PORT, connect_timeout=5)
-            _state["session"] = _state["cluster"].connect(KEYSPACE)
+            from serving.cassandra_client import connect  # noqa: PLC0415
+            _state["cluster"], _state["session"] = connect(HOST, KEYSPACE, port=PORT)
         return _state["session"]
 
 

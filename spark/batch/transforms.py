@@ -48,7 +48,7 @@ _SPARK_TYPES = {
 
 
 def bronze_trip_schema() -> T.StructType:
-    """Schéma de bronze.yellow_trips_raw (colonnes canoniques + traçabilité)."""
+    """Schéma de g2_bronze.yellow_trips_raw (colonnes canoniques + traçabilité)."""
     fields = [T.StructField(n, _SPARK_TYPES[t], True) for n, t in TRIP_COLUMNS]
     fields += [
         T.StructField("_source_file", T.StringType(), True),

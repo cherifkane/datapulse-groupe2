@@ -6,7 +6,7 @@ Règles du projet (contrat d'équipe, D3) :
     (batch, streaming, tests) fixe spark.sql.session.timeZone = UTC : la valeur
     stockée est alors exactement l'heure affichée par la TLC.
   * Le catalogue Iceberg « lake » (JDBC sur PostgreSQL) est le catalogue PAR DÉFAUT :
-    on écrit donc `bronze.yellow_trips_raw`, qui vaut `lake.bronze.yellow_trips_raw`.
+    on écrit donc `g2_bronze.yellow_trips_raw`, qui vaut `lake.g2_bronze.yellow_trips_raw`.
   * Sur le cluster, « lake » est déjà déclaré dans spark-defaults.conf (infra/spark) :
     la session n'ajoute rien. Hors cluster, définir ICEBERG_JDBC_URI, ICEBERG_JDBC_USER,
     ICEBERG_JDBC_PASSWORD et ICEBERG_WAREHOUSE pour déclarer le catalogue ici.

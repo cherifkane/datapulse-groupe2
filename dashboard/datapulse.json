@@ -23,7 +23,14 @@
     ]
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "ds",
+        "label": "Source",
+        "type": "datasource",
+        "query": "hadesarchitect-cassandra-datasource"
+      }
+    ]
   },
   "annotations": {
     "list": []
@@ -51,7 +58,7 @@
       "description": "Temps réel. Fenêtre glissante 60 min, pas de 5 min.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 0,
@@ -64,11 +71,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT zone_id, trips_60m, window_end, written_at FROM demand_zone_current"
+          "target": "SELECT zone_id, trips_60m, window_end, written_at FROM g2.demand_zone_current"
         }
       ],
       "transformations": [
@@ -113,7 +120,7 @@
       "description": "Temps réel. 60 dernières valeurs écrites ; l'axe X est l'heure simulée.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 12,
@@ -126,11 +133,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT window_end, trips_per_min FROM network_rate WHERE scope = 'nyc' LIMIT 60"
+          "target": "SELECT window_end, trips_per_min FROM g2.network_rate WHERE scope = 'nyc' LIMIT 60"
         }
       ],
       "transformations": [
@@ -179,7 +186,7 @@
       "description": "Temps réel. Fenêtre 15 min, pas de 5 min.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 0,
@@ -192,11 +199,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT zone_id, avg_duration_min, trips_15m, window_end FROM duration_zone_current"
+          "target": "SELECT zone_id, avg_duration_min, trips_15m, window_end FROM g2.duration_zone_current"
         }
       ],
       "transformations": [
@@ -280,7 +287,7 @@
       "description": "Croisé flux + historique. Référence interpolée entre deux moyennes horaires (hypothèse d'uniformité dans l'heure). Écart en %.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 12,
@@ -293,11 +300,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT zone_id, trips_60m, hist_ref, deviation_pct FROM demand_zone_current"
+          "target": "SELECT zone_id, trips_60m, hist_ref, deviation_pct FROM g2.demand_zone_current"
         }
       ],
       "transformations": [
@@ -389,7 +396,7 @@
       "description": "Croisé flux + historique. Affiché à partir de 10 courses dans la fenêtre de 15 min.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 0,
@@ -402,11 +409,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT zone_id, avg_duration_min, hist_median_min, deviation_pct, trips_15m FROM duration_zone_current"
+          "target": "SELECT zone_id, avg_duration_min, hist_median_min, deviation_pct, trips_15m FROM g2.duration_zone_current"
         }
       ],
       "transformations": [
@@ -516,7 +523,7 @@
       "description": "Batch (historique janvier–juin 2025). Moyenne de courses par heure pour l'ensemble du réseau.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 12,
@@ -529,11 +536,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT dow, hour, avg_trips FROM demand_heatmap"
+          "target": "SELECT dow, hour, avg_trips FROM g2.demand_heatmap"
         }
       ],
       "transformations": [
@@ -613,7 +620,7 @@
       "description": "Batch. 10 zones par mois, du plus récent au plus ancien.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 0,
@@ -626,11 +633,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT month, rank, zone_name, trips FROM top_zones_month"
+          "target": "SELECT month, rank, zone_name, trips FROM g2.top_zones_month"
         }
       ],
       "transformations": [
@@ -672,7 +679,7 @@
       "description": "Batch. Vitesse pondérée = distance / durée. Zones : 132 JFK, 138 LaGuardia, 161 Midtown Center, 236 Upper East Side N., 237 Upper East Side S., 79 East Village. Plus la vitesse est basse, plus la zone est congestionnée.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 12,
@@ -685,11 +692,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT zone_id, hour, avg_speed_mph FROM speed_zone_hour WHERE zone_id IN (132, 138, 161, 236, 237, 79)"
+          "target": "SELECT zone_id, hour, avg_speed_mph FROM g2.speed_zone_hour WHERE zone_id IN (132, 138, 161, 236, 237, 79)"
         }
       ],
       "transformations": [
@@ -765,7 +772,7 @@
       "description": "written_at est l'heure RÉELLE d'écriture ; le capteur Airflow alerte au-delà de 5 minutes.",
       "datasource": {
         "type": "hadesarchitect-cassandra-datasource",
-        "uid": "datapulse-cassandra"
+        "uid": "${ds}"
       },
       "gridPos": {
         "x": 0,
@@ -778,11 +785,11 @@
           "refId": "A",
           "datasource": {
             "type": "hadesarchitect-cassandra-datasource",
-            "uid": "datapulse-cassandra"
+            "uid": "${ds}"
           },
           "queryType": "query",
           "rawQuery": true,
-          "target": "SELECT job_name, written_at, rows_written FROM pipeline_heartbeat"
+          "target": "SELECT job_name, written_at, rows_written FROM g2.pipeline_heartbeat"
         }
       ],
       "transformations": [],

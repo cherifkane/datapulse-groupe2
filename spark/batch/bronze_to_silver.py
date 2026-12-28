@@ -3,9 +3,9 @@
     spark-submit spark/batch/bronze_to_silver.py --date 2025-03-01
 
 Écrit, pour le mois de --date et de façon idempotente :
-  silver.yellow_trips     courses conservées
-  silver.trip_quarantine  courses rejetées + motif_rejet
-  silver.regles_rapport   % de lignes conservées après chaque règle (pour le rapport)
+  g2_silver.yellow_trips     courses conservées
+  g2_silver.trip_quarantine  courses rejetées + motif_rejet
+  g2_silver.regles_rapport   % de lignes conservées après chaque règle (pour le rapport)
 Le job échoue (code != 0) si des lignes se perdent entre bronze, silver et quarantaine.
 """
 import argparse
@@ -37,10 +37,10 @@ def main():
     month_start, next_month = month_bounds(a.date)
     spark = get_spark(f"bronze_to_silver_{month_start}")
 
-    bronze = spark.table("bronze.yellow_trips_raw").filter(F.col("_ingest_date") == F.lit(month_start))
-    zone_ids = [r[0] for r in spark.table("bronze.taxi_zones_raw").select("location_id").distinct().collect()]
+    bronze = spark.table("g2_bronze.yellow_trips_raw").filter(F.col("_ingest_date") == F.lit(month_start))
+    zone_ids = [r[0] for r in spark.table("g2_bronze.taxi_zones_raw").select("location_id").distinct().collect()]
     if not zone_ids:
-        raise SystemExit("bronze.taxi_zones_raw est vide : charger les zones d'abord")
+        raise SystemExit("g2_bronze.taxi_zones_raw est vide : charger les zones d'abord")
 
     flagged = flag_rows(bronze, month_start, zone_ids, RuleConfig()).persist()
     valid, rejected = split_valid_rejected(flagged)
@@ -54,19 +54,19 @@ def main():
     # silver : partition days(pickup_ts) ; le filtre porte sur des bornes de jours
     # entiers, donc Iceberg remplace des partitions entières (pas de réécriture).
     lo, hi = F.lit(month_start).cast("timestamp"), F.lit(next_month).cast("timestamp")
-    replace_where(spark, valid, "silver.yellow_trips", (F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi))
-    replace_where(spark, rejected, "silver.trip_quarantine", F.col("source_month") == F.lit(month_start))
+    replace_where(spark, valid, "g2_silver.yellow_trips", (F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi))
+    replace_where(spark, rejected, "g2_silver.trip_quarantine", F.col("source_month") == F.lit(month_start))
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     rows = [(r["ordre"], r["motif_rejet"], r["rejetes"], r["conserves_apres"], r["pct_conserve"],
              r["total_brut"], month_start, now) for r in report]
     rep_df = spark.createDataFrame(rows, "ordre INT, motif_rejet STRING, rejetes LONG, conserves_apres LONG, "
                                          "pct_conserve DOUBLE, total_brut LONG, source_month DATE, calcule_le TIMESTAMP")
-    replace_where(spark, rep_df, "silver.regles_rapport", F.col("source_month") == F.lit(month_start))
+    replace_where(spark, rep_df, "g2_silver.regles_rapport", F.col("source_month") == F.lit(month_start))
 
     # Contrôle de conservation : rien ne disparaît entre les trois tables.
-    s = spark.table("silver.yellow_trips").filter((F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi)).count()
-    q = spark.table("silver.trip_quarantine").filter(F.col("source_month") == F.lit(month_start)).count()
+    s = spark.table("g2_silver.yellow_trips").filter((F.col("pickup_ts") >= lo) & (F.col("pickup_ts") < hi)).count()
+    q = spark.table("g2_silver.trip_quarantine").filter(F.col("source_month") == F.lit(month_start)).count()
     if s + q != total:
         raise SystemExit(f"ERREUR conservation : bronze={total} != silver={s} + quarantaine={q}")
     for r in report:

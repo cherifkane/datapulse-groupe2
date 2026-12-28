@@ -3,8 +3,8 @@
     spark-submit spark/batch/bronze_load.py --date 2025-03-01
 
 * `--date` désigne le MOIS qui contient la date (D2) : 2025-03-17 charge mars.
-* Lit  /datalake/bronze/yellow_trips/date=2025-03-01/*.parquet  (déposé par Dieynaba)
-  et   /datalake/bronze/taxi_zones/date=*/*.csv  (dernier dépôt)
+* Lit  /datalake/g2/bronze/yellow_trips/date=2025-03-01/*.parquet  (déposé par Dieynaba)
+  et   /datalake/g2/bronze/taxi_zones/date=*/*.csv  (dernier dépôt)
 * Idempotence : le contenu de la partition `_ingest_date = 2025-03-01` est
   remplacé en UN instantané Iceberg. Relancer = même nombre de lignes.
 """
@@ -21,7 +21,7 @@ from session import get_spark  # noqa: E402
 from transforms import normalize_trip_columns, normalize_zone_columns  # noqa: E402
 
 log = logging.getLogger("datapulse.bronze")
-DEFAULT_ROOT = os.getenv("HDFS_BRONZE_ROOT", "hdfs://namenode:8020/datalake/bronze")
+DEFAULT_ROOT = os.getenv("HDFS_BRONZE_ROOT", "hdfs://namenode:8020/datalake/g2/bronze")
 
 
 def read_trips(spark, root: str, month_start):
@@ -59,14 +59,14 @@ def main():
     spark = get_spark(f"bronze_load_{month_start}")
 
     trips = read_trips(spark, a.root, month_start)
-    replace_where(spark, trips, "bronze.yellow_trips_raw", F.col("_ingest_date") == F.lit(month_start))
-    n = spark.table("bronze.yellow_trips_raw").filter(F.col("_ingest_date") == F.lit(month_start)).count()
-    log.info("bronze.yellow_trips_raw : %d lignes pour le mois %s", n, month_start)
+    replace_where(spark, trips, "g2_bronze.yellow_trips_raw", F.col("_ingest_date") == F.lit(month_start))
+    n = spark.table("g2_bronze.yellow_trips_raw").filter(F.col("_ingest_date") == F.lit(month_start)).count()
+    log.info("g2_bronze.yellow_trips_raw : %d lignes pour le mois %s", n, month_start)
 
     if not a.skip_zones:
         zones = read_zones(spark, a.root)
-        replace_where(spark, zones, "bronze.taxi_zones_raw")  # 265 lignes : remplacement complet
-        log.info("bronze.taxi_zones_raw : %d lignes", spark.table("bronze.taxi_zones_raw").count())
+        replace_where(spark, zones, "g2_bronze.taxi_zones_raw")  # 265 lignes : remplacement complet
+        log.info("g2_bronze.taxi_zones_raw : %d lignes", spark.table("g2_bronze.taxi_zones_raw").count())
     spark.stop()
 
 
