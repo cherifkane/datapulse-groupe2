@@ -1,21 +1,36 @@
-# GRADING – Groupe 2 – Thème T1
+# GRADING – Groupe 2 – Thème T1 (NYC Yellow Taxi)
 
 ## Accès (identifiants : annexe confidentielle du rapport)
-| Interface | URL | Compte | Rubriques |
-|-----------|-----|--------|-----------|
-| Tableau de bord | https://<domaine>/dashboard | correcteur | R6, R9 |
-| Airflow | https://<domaine>/airflow | correcteur | R2, R8 |
-| Kafka UI | https://<domaine>/kafka | correcteur | R3 |
-| Spark / HDFS UI | https://<domaine>/spark | correcteur | R5 |
+| Interface | URL |
+|---|---|
+| Grafana (organisation « Groupe 2 ») | https://10.158.31.80/grafana/ |
+| Airflow (DAG préfixés g2_) | https://10.158.31.80/airflow/ |
+| Kafka (topic g2.events) | https://10.158.31.80/kafka/ |
+| Spark | https://10.158.31.80/spark/ |
+| HDFS | https://10.158.31.80:9871/ |
+| JupyterLab (verify.sh) | https://10.158.31.80/jupyter/ |
+| Journaux | https://10.158.31.80/logs/ |
+| API | https://10.158.31.80/g2/api/health et /g2/api/docs |
+
+Vidéo de démonstration : <lien non répertorié>
 
 ## Dernière sortie de verify.sh (horodatée)
-À compléter.
+<coller la sortie de `./verify.sh`>
 
-## Requêtes de vérification (résultat attendu)
-À compléter.
+## Requêtes de vérification
+`spark-submit spark/batch/run_sql.py --file sql/verify_queries.sql`
+Nombre de lignes de lake.g2_gold.fait_course : <à consigner>
 
 ## Où trouver chaque exigence
-| Exigence | Fichier(s) |
-|----------|------------|
-| Étape 1 | airflow/dags/..., ingestion/... |
-| Étape 2 | ingestion/producer.py |
+| Exigence | Fichiers |
+|---|---|
+| Ingestion batch | airflow/dags/g2_datapulse_daily.py |
+| Ingestion temps réel | ingestion/producer.py, spark/batch/prepare_replay.py |
+| Lakehouse | sql/, spark/batch/ |
+| MapReduce | mapreduce/, DAG g2_mapreduce |
+| Streaming | spark/streaming/main.py |
+| Restitution | serving/cassandra/schema.cql, serving/load_batch.py |
+| Orchestration | airflow/dags/ |
+| Visualisation | dashboard/datapulse.json |
+| Vérification | verify.sh, tools/verify.py, tests/ |
+| API (bonus) | api/main.py |
