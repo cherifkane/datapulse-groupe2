@@ -125,3 +125,25 @@ def start_bronze(raw: DataFrame, checkpoint_base: str, trigger: dict, table: str
                   .trigger(**trigger).option("checkpointLocation", f"{checkpoint_base}/bronze_archive")
                   .option("fanout-enabled", "true")          # un lot peut toucher 2 jours (partitions) sans tri préalable
                   .toTable(table))
+
+
+def start_stockage(raw: DataFrame, checkpoint_base: str, trigger: dict):
+    """Bronze ET silver dans une seule requête : un seul consommateur Kafka (limite de 896 Mo).
+
+    Elle reprend le checkpoint « silver_events ». Seul le premier lot après un (re)démarrage peut
+    être un rejeu : il passe par un MERGE, les suivants par un simple ajout.
+    """
+    premier = [True]
+
+    def fn(batch: DataFrame, batch_id: int) -> None:
+        with sinks._VERROU_GOLD:                 # une seule écriture Iceberg à la fois : pics plus bas
+            batch = batch.persist()
+            try:
+                sinks.write_bronze(batch, batch_id, rejeu_possible=premier[0])
+                sinks.write_silver(S.parse_events(batch).transform(S.with_motif_rejet), batch_id)
+                premier[0] = False
+            finally:
+                batch.unpersist()
+
+    return (raw.writeStream.queryName("silver_events").foreachBatch(fn).trigger(**trigger)
+               .option("checkpointLocation", f"{checkpoint_base}/silver_events").start())
