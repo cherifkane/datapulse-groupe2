@@ -255,3 +255,33 @@ def write_indicators(rows: DataFrame, batch_id: int) -> None:
     with _VERROU_GOLD:
         rows.sparkSession.sql(f"REFRESH TABLE {C.T_GOLD_INDICATEURS}")
         _write_indicators(rows, batch_id)
+
+
+# --------------------------------------------------------------------------- #
+# Puits du bronze (message Kafka tel quel)
+# --------------------------------------------------------------------------- #
+def merge_bronze_sql(target: str, source_view: str, t_min: str, t_max: str) -> str:
+    return f"""
+        MERGE INTO {target} t
+        USING {source_view} s
+        ON t.topic = s.topic AND t.`partition` = s.`partition` AND t.`offset` = s.`offset`
+           AND t.horodatage_kafka >= TIMESTAMP '{t_min}'
+           AND t.horodatage_kafka < TIMESTAMP '{t_max}' + INTERVAL 1 SECOND
+        WHEN NOT MATCHED THEN INSERT *"""
+
+
+def write_bronze(batch: DataFrame, batch_id: int, rejeu_possible: bool) -> None:
+    lignes = batch.select(F.col("key").cast("string").alias("cle"), F.col("value").cast("string").alias("valeur"),
+                          "topic", "partition", "offset", F.col("timestamp").alias("horodatage_kafka"))
+    bornes = lignes.agg(F.min("horodatage_kafka"), F.max("horodatage_kafka")).first()
+    if bornes is None or bornes[0] is None:
+        return                                               # lot vide
+    if not rejeu_possible:
+        retry(lambda: lignes.writeTo(C.T_BRONZE_EVENTS).append(), f"bronze lot {batch_id}")
+        return
+    vue = f"bronze_lot_{batch_id}"
+    lignes.createOrReplaceTempView(vue)
+    retry(lambda: batch.sparkSession.sql(merge_bronze_sql(C.T_BRONZE_EVENTS, vue, _ts_literal(bornes[0]),
+                                                          _ts_literal(bornes[1]))),
+          f"MERGE bronze lot {batch_id}")
+    batch.sparkSession.catalog.dropTempView(vue)

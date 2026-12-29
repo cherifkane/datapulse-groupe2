@@ -25,4 +25,4 @@ def schema_statements() -> list:
 
 def ensure_schema(session) -> None:
     for statement in schema_statements():
-        session.execute(statement)
+        session.execute(statement, timeout=60)     # serveur partagé : un CREATE peut dépasser 10 s
