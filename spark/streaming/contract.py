@@ -84,7 +84,7 @@ KAFKA_TOPIC = _env("KAFKA_TOPIC", _env("KAFKA_TOPIC_PREFIX", "g2.") + "events")
 CHECKPOINT_BASE = _env("STREAMING_CHECKPOINT_DIR", _env("CHECKPOINT_DIR", "hdfs://namenode:8020/datalake/g2/_checkpoints") + "/streaming")
 TRIGGER_SECONDS = _env("TRIGGER_SECONDS", 30, int)             # indicateurs -> Cassandra (<= 60 s)
 STORAGE_TRIGGER_SECONDS = _env("STORAGE_TRIGGER_SECONDS", 120, int)  # bronze / silver (moins de petits fichiers)
-MAX_OFFSETS_PER_TRIGGER = _env("MAX_OFFSETS_PER_TRIGGER", 5000, int)
+MAX_OFFSETS_PER_TRIGGER = _env("MAX_OFFSETS_PER_TRIGGER", 30000, int)
 STARTING_OFFSETS = _env("STARTING_OFFSETS", "earliest")
 SHUFFLE_PARTITIONS = _env("SHUFFLE_PARTITIONS", 2, int)        # défaut Spark = 200 : inutile ici, et figé par le checkpoint
 REF_RELOAD_SECONDS = _env("REF_RELOAD_SECONDS", 3600, int)     # rechargement des tables de référence
