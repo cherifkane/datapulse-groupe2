@@ -35,3 +35,5 @@ Prérequis : Docker + Docker Compose, 12 Go de RAM, Java 17 et Python 3.11 (test
 
 ## Organisation du dépôt
 Voir `CONTRIBUTING.md` pour les règles de travail (branches, commits, Pull Requests).
+
+
