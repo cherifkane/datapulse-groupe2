@@ -130,6 +130,10 @@ panels = [
           [cql("A", "SELECT job_name, written_at, rows_written FROM g2.pipeline_heartbeat")]),
 ]
 
+for p in panels:
+    if "targets" in p:
+        p["transformations"] = [{"id": "merge", "options": {}}] + p.get("transformations", [])
+
 dashboard = {
     "uid": "datapulse-t1", "title": "DataPulse – NYC Yellow Taxi (T1)", "tags": ["datapulse", "t1"],
     "schemaVersion": 39, "version": 1, "editable": False, "timezone": "utc",
