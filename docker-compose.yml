@@ -191,11 +191,11 @@ services:
   streaming:
     <<: *spark
     command: ["spark-submit", "--master", "local[1]", "--driver-memory", "512m", "spark/streaming/main.py"]
-    environment: { <<: [*app-env, *pg] }
+    environment: { <<: [*app-env, *pg], MALLOC_ARENA_MAX: "2" }
     volumes: [*repo]
-    mem_limit: 896m
     cpus: 1.0
-    memswap_limit: 896m
+    mem_limit: 1536m
+    memswap_limit: 1536m
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       cassandra-init: { condition: service_completed_successfully }

@@ -80,6 +80,10 @@
       ],
       "transformations": [
         {
+          "id": "merge",
+          "options": {}
+        },
+        {
           "id": "sortBy",
           "options": {
             "sort": [
@@ -141,6 +145,10 @@
         }
       ],
       "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
         {
           "id": "convertFieldType",
           "options": {
@@ -207,6 +215,10 @@
         }
       ],
       "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
         {
           "id": "sortBy",
           "options": {
@@ -308,6 +320,10 @@
         }
       ],
       "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
         {
           "id": "sortBy",
           "options": {
@@ -417,6 +433,10 @@
         }
       ],
       "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
         {
           "id": "filterByValue",
           "options": {
@@ -545,6 +565,10 @@
       ],
       "transformations": [
         {
+          "id": "merge",
+          "options": {}
+        },
+        {
           "id": "groupingToMatrix",
           "options": {
             "columnField": "hour",
@@ -642,6 +666,10 @@
       ],
       "transformations": [
         {
+          "id": "merge",
+          "options": {}
+        },
+        {
           "id": "sortBy",
           "options": {
             "sort": [
@@ -700,6 +728,10 @@
         }
       ],
       "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
         {
           "id": "groupingToMatrix",
           "options": {
@@ -792,7 +824,12 @@
           "target": "SELECT job_name, written_at, rows_written FROM g2.pipeline_heartbeat"
         }
       ],
-      "transformations": [],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ],
       "fieldConfig": {
         "defaults": {
           "custom": {
