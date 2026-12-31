@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS g2_bronze.yellow_trips_raw (
 PARTITIONED BY (_ingest_date)
 TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd',
                'write.metadata.delete-after-commit.enabled'='true',
-               'write.metadata.previous-versions-max'='20')
+               'write.metadata.previous-versions-max'='20');
 
 CREATE TABLE IF NOT EXISTS g2_bronze.taxi_zones_raw (
   location_id  INT,
@@ -39,4 +39,5 @@ CREATE TABLE IF NOT EXISTS g2_bronze.taxi_zones_raw (
   _source_file STRING,
   _ingest_date DATE
 ) USING iceberg
-TBLPROPERTIES ('format-version'='2');
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
