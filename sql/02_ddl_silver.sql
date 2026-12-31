@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS g2_silver.trip_quarantine (
   motif_rejet           STRING
 ) USING iceberg
 PARTITIONED BY (source_month)
-TBLPROPERTIES ('format-version'='2');
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
 
 -- % de lignes conservées après chaque règle (données du graphique du rapport).
 CREATE TABLE IF NOT EXISTS g2_silver.regles_rapport (
@@ -81,4 +82,5 @@ CREATE TABLE IF NOT EXISTS g2_silver.regles_rapport (
   source_month    DATE,
   calcule_le      TIMESTAMP
 ) USING iceberg
-TBLPROPERTIES ('format-version'='2');
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
