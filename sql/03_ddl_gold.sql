@@ -46,7 +46,9 @@ CREATE TABLE IF NOT EXISTS g2_gold.fait_course (
   source_month    DATE
 ) USING iceberg
 PARTITIONED BY (days(pickup_ts))
-TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd',
+               'write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 -- NB : pourboire_pct n'existe volontairement pas ici ; elle est ajoutée par la
 -- démonstration d'évolution de schéma (sql/iceberg_demos.sql).
 
