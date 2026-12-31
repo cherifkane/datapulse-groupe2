@@ -13,19 +13,25 @@ CREATE TABLE IF NOT EXISTS g2_gold.dim_temps (
   nom_jour_semaine STRING,
   est_weekend      BOOLEAN,
   mois_debut       DATE
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 CREATE TABLE IF NOT EXISTS g2_gold.dim_zone (
   id_zone        INT,
   arrondissement STRING,
   zone           STRING,
   zone_service   STRING
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 CREATE TABLE IF NOT EXISTS g2_gold.dim_paiement (
   id_paiement INT,
   libelle     STRING
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 -- Fait : une ligne par course conservée. Partition days(pickup_ts) (voir silver).
 CREATE TABLE IF NOT EXISTS g2_gold.fait_course (
@@ -61,13 +67,17 @@ CREATE TABLE IF NOT EXISTS g2_gold.ref_historique_demande (
   ecart_type_courses DOUBLE,
   total_courses      BIGINT,
   nb_jours           INT
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 CREATE TABLE IF NOT EXISTS g2_gold.ref_duree_mediane_zone (
   zone_id         INT,
   duree_mediane_s DOUBLE,
   nb_courses      BIGINT
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 -- Indicateurs batch 6, 7, 8 : colonnes alignées sur les clés Cassandra de Mouhamad.
 CREATE TABLE IF NOT EXISTS g2_gold.agg_profil_demande (
@@ -77,7 +87,9 @@ CREATE TABLE IF NOT EXISTS g2_gold.agg_profil_demande (
   moyenne_courses DOUBLE,
   total_courses   BIGINT,
   nb_jours        INT
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 CREATE TABLE IF NOT EXISTS g2_gold.agg_top_zones_mois (
   mois           DATE,
@@ -86,12 +98,16 @@ CREATE TABLE IF NOT EXISTS g2_gold.agg_top_zones_mois (
   zone           STRING,
   arrondissement STRING,
   nb_courses     BIGINT
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 
 CREATE TABLE IF NOT EXISTS g2_gold.agg_vitesse_zone_heure (
   zone_id             INT,
   heure               INT,
   vitesse_moyenne_mph DOUBLE,
   nb_courses          BIGINT
-) USING iceberg TBLPROPERTIES ('format-version'='2');
+) USING iceberg TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20', 'format-version'='2');
+
 -- g2_gold.indicateurs_temps_reel (agrégats fenêtrés) est créée par Gorgui.
