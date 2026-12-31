@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS lake.g2_bronze.trip_events_raw (
   offset            BIGINT,
   horodatage_kafka  TIMESTAMP
 ) USING iceberg
-PARTITIONED BY (days(horodatage_kafka));
+PARTITIONED BY (days(horodatage_kafka))
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 
 -- Silver : événements valides (event_time = heure locale NYC, ingest_ts = UTC réel).
 CREATE TABLE IF NOT EXISTS lake.g2_silver.trip_events (
@@ -33,7 +35,9 @@ CREATE TABLE IF NOT EXISTS lake.g2_silver.trip_events (
   kafka_partition INT,
   kafka_offset    BIGINT
 ) USING iceberg
-PARTITIONED BY (days(event_time));
+PARTITIONED BY (days(event_time))
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 
 -- Quarantaine du flux : message d'origine + motif du rejet.
 CREATE TABLE IF NOT EXISTS lake.g2_silver.trip_events_quarantine (
@@ -43,7 +47,9 @@ CREATE TABLE IF NOT EXISTS lake.g2_silver.trip_events_quarantine (
   kafka_offset     BIGINT,
   quarantine_ts    TIMESTAMP
 ) USING iceberg
-PARTITIONED BY (days(quarantine_ts));
+PARTITIONED BY (days(quarantine_ts))
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 
 -- Gold : indicateurs temps réel (clé logique : indicateur + zone_id + fin_fenetre).
 -- zone_id est NULL pour l'indicateur 2 (réseau entier).
@@ -59,7 +65,9 @@ CREATE TABLE IF NOT EXISTS lake.g2_gold.indicateurs_temps_reel (
   ingest_ts_max     TIMESTAMP,
   maj_ts            TIMESTAMP
 ) USING iceberg
-PARTITIONED BY (days(fin_fenetre));
+PARTITIONED BY (days(fin_fenetre))
+TBLPROPERTIES ('write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 
 -- Entretien conseillé (petits fichiers créés par les micro-lots) :
 --   CALL lake.system.rewrite_data_files(table => 'g2_bronze.trip_events_raw');
