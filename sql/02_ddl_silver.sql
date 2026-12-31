@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS g2_silver.yellow_trips (
   _ingest_date          DATE
 ) USING iceberg
 PARTITIONED BY (days(pickup_ts))
-TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd',
+               'write.metadata.delete-after-commit.enabled'='true',
+               'write.metadata.previous-versions-max'='20');
 
 -- Courses rejetées : mêmes colonnes que silver + motif. Partition = mois du fichier
 -- (la date de prise en charge peut elle-même être invalide ou absente).
